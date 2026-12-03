@@ -5,4 +5,6 @@ export const config = {
   sessionTtlSeconds: Number(process.env.SESSION_TTL_SECONDS || 60 * 60 * 24 * 7),
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
   adminPassword: process.env.ADMIN_PASSWORD || 'admin-dev-password',
+  wechatAppId: process.env.WECHAT_APPID || 'wx63cbd1b9e4a9d7ec',
+  wechatAppSecret: process.env.WECHAT_APP_SECRET || '',
 };

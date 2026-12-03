@@ -1,19 +1,29 @@
 <view class="page">
   <view class="card">
     <view class="title">信息 e 家</view>
-    <view class="muted">预览环境 · 使用姓名登录，首次登录后请修改初始密码</view>
+    <view class="muted">微信一键登录；首次使用需绑定姓名与密码</view>
 
-    <view class="field" style="margin-top: 32rpx;">
-      <view class="label">用户名</view>
-      <input class="input" value="{{username}}" bindinput="onUsername" placeholder="例如 a1" />
+    <button class="btn" style="margin-top: 28rpx;" loading="{{wechatLoading}}" bindtap="wechatLogin">
+      微信一键登录
+    </button>
+
+    <view wx:if="{{hint}}" class="muted" style="margin-top: 16rpx;">{{hint}}</view>
+
+    <view class="divider">或使用密码登录</view>
+
+    <view class="field">
+      <view class="label">{{needBind ? '姓名（账号）' : '姓名（账号）'}}</view>
+      <input class="input" value="{{username}}" bindinput="onUsername" placeholder="例如：张子诺" />
     </view>
 
     <view class="field">
       <view class="label">密码</view>
-      <input class="input" password value="{{password}}" bindinput="onPassword" placeholder="pass-a1" />
+      <input class="input" password value="{{password}}" bindinput="onPassword" placeholder="首次绑定请填写当前密码" />
     </view>
 
-    <button class="btn" loading="{{loading}}" bindtap="submit">登录</button>
+    <button class="btn {{needBind ? '' : 'btn-ghost'}}" loading="{{loading}}" bindtap="submit">
+      {{needBind ? '绑定微信并登录' : '密码登录'}}
+    </button>
     <view wx:if="{{error}}" class="error">{{error}}</view>
     <button class="btn btn-ghost" bindtap="goRegister">还没有账号？申请加入</button>
   </view>

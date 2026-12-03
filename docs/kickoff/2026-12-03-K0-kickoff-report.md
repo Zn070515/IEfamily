@@ -324,6 +324,17 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 
 体验版 `0.0.9` 已上传（58.8 KB）。未完成：双真机同时在线、断网重连的真机验证、房间列表/观战。
 
+### E-14 微信一键登录与首次绑定（2026-12-03）
+
+- 新增 `POST /auth/wechat`：`wx.login` code → 服务端 `code2Session` 换 OpenID；已绑定直接签发会话，未绑定返回 `bound: false`。
+- 首次绑定：姓名 + 当前密码绑定 OpenID（`account_openids`，迁移 `007`）；一个账号只能绑定一个微信身份，重复绑定返回 409。
+- AppSecret 只存在服务器环境变量，不进仓库；本地 `AppSecret` 文件已 gitignore。
+- 小程序登录页：微信一键登录为主，密码登录保留为兜底；绑定成功后后续登录无需密码。
+- 测试：13 个文件 40 个用例全部通过（微信客户端在测试中 mock）。
+- 预览实测：无效 code 返回微信官方 “invalid code”，说明 code2Session 已正确配置；开发者工具点击微信登录进入首次绑定（3/3）。
+
+体验版 `0.1.0` 已上传（60.4 KB）。未完成：真机首次绑定与二次一键登录验证（需用户用本人微信操作）。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

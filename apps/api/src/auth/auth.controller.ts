@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Post, UnauthorizedException } from '@nestjs/common';
+import {
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  Post,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { pool } from '../db';
 import { hashPassword, verifyPassword } from './password';
@@ -6,6 +13,7 @@ import { signSession } from './session.service';
 import { Public } from './public.decorator';
 import { Current } from './current.decorator';
 import { writeAudit } from '../audit';
+import { exchangeCode } from './wechat.client';
 
 const LoginBody = z.object({
   username: z.string().min(1),
@@ -15,6 +23,12 @@ const LoginBody = z.object({
 const PasswordBody = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(6).max(128),
+});
+
+const WechatBody = z.object({
+  code: z.string().min(1),
+  username: z.string().min(1).optional(),
+  password: z.string().min(1).optional(),
 });
 
 @Controller()
@@ -44,6 +58,76 @@ export class AuthController {
         displayName: row.display_name,
         kind: row.kind,
         departmentCode: row.department_code,
+      },
+    };
+  }
+
+  @Public()
+  @Post('auth/wechat')
+  async wechatLogin(@Body() body: unknown) {
+    const parsed = WechatBody.parse(body);
+    const openid = await exchangeCode(parsed.code);
+
+    const bound = await pool.query('SELECT account_id FROM account_openids WHERE openid = $1', [
+      openid,
+    ]);
+
+    let accountId: string;
+
+    if ((bound.rowCount ?? 0) > 0) {
+      accountId = bound.rows[0].account_id;
+    } else {
+      if (!parsed.username || !parsed.password) {
+        return { bound: false };
+      }
+
+      const r = await pool.query(
+        `SELECT id, password_hash FROM accounts WHERE username = $1`,
+        [parsed.username],
+      );
+      const row = r.rows[0];
+      if (!row || !verifyPassword(parsed.password, row.password_hash)) {
+        throw new UnauthorizedException('bad credentials');
+      }
+
+      const other = await pool.query(
+        'SELECT openid FROM account_openids WHERE account_id = $1',
+        [row.id],
+      );
+      if ((other.rowCount ?? 0) > 0 && other.rows[0].openid !== openid) {
+        throw new ConflictException('account is already bound to another wechat account');
+      }
+
+      try {
+        await pool.query(
+          'INSERT INTO account_openids (openid, account_id) VALUES ($1, $2)',
+          [openid, row.id],
+        );
+      } catch (e: any) {
+        if (e?.code !== '23505') throw e;
+      }
+      accountId = row.id;
+      await writeAudit(accountId, 'WECHAT_BOUND', 'account', accountId);
+    }
+
+    const account = await pool.query(
+      `SELECT id, username, kind, display_name, department_code
+         FROM accounts WHERE id = $1`,
+      [accountId],
+    );
+    if (account.rowCount === 0) throw new UnauthorizedException('account not found');
+
+    const acc = account.rows[0];
+    const token = await signSession({ sub: acc.id, kind: acc.kind });
+    return {
+      bound: true,
+      token,
+      account: {
+        id: acc.id,
+        username: acc.username,
+        displayName: acc.display_name,
+        kind: acc.kind,
+        departmentCode: acc.department_code,
       },
     };
   }

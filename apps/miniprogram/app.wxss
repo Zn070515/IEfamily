@@ -106,3 +106,10 @@ page {
 .item:last-child {
   border-bottom: none;
 }
+
+.divider {
+  text-align: center;
+  color: #9ca3af;
+  font-size: 22rpx;
+  margin: 28rpx 0 20rpx;
+}
