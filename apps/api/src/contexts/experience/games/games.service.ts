@@ -11,7 +11,7 @@ import { requireCulturalMember } from '../../membership/access';
 import { QUESTIONS } from './questions';
 
 export const QUESTION_COUNT = 5;
-export const ANSWER_MS = 20000;
+export const ANSWER_MS = Number(process.env.GAME_ANSWER_MS || 20000);
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 type QuestionForClient = { round: number; text: string; options: string[] };
@@ -161,10 +161,10 @@ export class GamesService {
       `UPDATE game_rooms
           SET status = 'playing', phase = 'answering', round = 1,
               question_indexes = $2, last_result = NULL,
-              answer_deadline = now() + interval '20 seconds'
+              answer_deadline = now() + ($3 || ' milliseconds')::interval
         WHERE id = $1 AND status = 'waiting'
         RETURNING id`,
-      [roomId, picked],
+      [roomId, picked, ANSWER_MS],
     );
     if (started.rowCount === 0) throw new ConflictException('room already started');
     return this.state(actor, roomId);
@@ -349,10 +349,10 @@ export class GamesService {
     const r = await pool.query(
       `UPDATE game_rooms
           SET round = round + 1, phase = 'answering',
-              answer_deadline = now() + interval '20 seconds'
+              answer_deadline = now() + ($2 || ' milliseconds')::interval
         WHERE id = $1 AND phase = 'revealed' AND status = 'playing'
         RETURNING *`,
-      [roomId],
+      [roomId, ANSWER_MS],
     );
     if (r.rowCount === 0) return null;
     return questionFor(r.rows[0]);

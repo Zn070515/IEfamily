@@ -521,6 +521,21 @@ migrations/  seed/
 
 **仍未完成**：后继项目与历史模板、共享业务锚点/事件契约、通用 Harness、日程与通知、模拟应用注册、真机完整验收。
 
+### E-27 WebSocket 生命周期测试进入 CI（2026-12-03）
+
+- 抽出 `attachGameServer(httpServer, games)`，测试可直接在临时端口启动 HTTP + WS。
+- 计时参数可配置：`GAME_ANSWER_MS`、`GAME_BETWEEN_ROUNDS_MS`（生产默认仍为 20s / 3s；测试用 600ms / 80ms）。
+- 新增 `test/game-ws.e2e.test.ts`，随 CI 必跑：
+  - 无令牌、非法令牌、过期 JWT 均以 4401 关闭
+  - 完整对局：建房 → 开始 → 5 轮作答 → 结算 → 最终得分
+  - 计时驱动：无人作答时自动逐轮结算并结束
+  - 已结束房间玩家可重进，非玩家被拒
+  - 开局后中途加入被拒
+  - 已建立连接在改密后执行下一条命令即被 4401 吊销
+- 加入个人状态先于广播发送，重连时能拿到 `isHost` / `myChoice` 等本人字段。
+
+测试：19 个测试文件 90 个用例通过；边界检查通过。API 已部署。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

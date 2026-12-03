@@ -12,7 +12,21 @@ type Conn = {
 
 type Actor = { id: string; kind: 'member' | 'observer' | 'admin'; departmentCode: null };
 
-const BETWEEN_ROUNDS_MS = 3000;
+const BETWEEN_ROUNDS_MS = Number(process.env.GAME_BETWEEN_ROUNDS_MS || 3000);
+
+export function attachGameServer(server: any, games: GamesService) {
+  const wss = new WebSocketServer({ noServer: true });
+  attachGameGateway(wss, games);
+  server.on('upgrade', (req: any, socket: any, head: Buffer) => {
+    const url = new URL(req.url || '', 'http://localhost');
+    if (url.pathname !== '/ws/game') {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+  return wss;
+}
 
 export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
   const conns = new Map<WebSocket, Conn>();
@@ -24,9 +38,10 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     if (ws.readyState === 1) ws.send(JSON.stringify(payload));
   }
 
-  function broadcast(roomId: string, payload: object) {
+  function broadcast(roomId: string, payload: object, except?: WebSocket) {
     const text = JSON.stringify(payload);
     for (const [ws, conn] of conns) {
+      if (ws === except) continue;
       if (conn.roomId === roomId && ws.readyState === 1) ws.send(text);
     }
   }
@@ -128,8 +143,8 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     const state = await games.join(actor, code);
     conn.roomId = state.roomId;
     const pub = await games.publicState(state.roomId);
-    broadcast(state.roomId, { type: 'state', state: pub });
     send(conn.ws, { type: 'state', state: await games.state(actor, state.roomId), selfId: actor.id });
+    broadcast(state.roomId, { type: 'state', state: pub }, conn.ws);
     await ensureFlow(state.roomId);
   }
 
