@@ -35,7 +35,7 @@
     "@types/supertest": "^6.0.2",
     "@types/ws": "^8.18.2",
     "supertest": "^7.0.0",
-    "typescript": "^5.7.0",
+    "typescript": "^7.0.2",
     "unplugin-swc": "^2.0.0",
     "vitest": "^4.1.12"
   },
