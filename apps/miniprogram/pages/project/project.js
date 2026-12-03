@@ -210,6 +210,38 @@ Page({
       .catch((err) => this.setData({ error: api.errorText(err), savingAsset: false }));
   },
 
+  chooseFileAsset() {
+    const title = (this.data.assetTitle || '').trim();
+    if (!title) {
+      this.setData({ error: '请先填写资产名称' });
+      return;
+    }
+    wx.chooseMessageFile({
+      count: 1,
+      type: 'file',
+      success: (res) => {
+        const picked = res.tempFiles[0];
+        this.setData({ savingAsset: true, error: '' });
+        api
+          .upload(`/projects/${this.data.id}/assets/file`, picked.path, {
+            title,
+            note: this.data.assetNote.trim()
+          })
+          .then(() => {
+            this.setData({
+              assetTitle: '',
+              assetContent: '',
+              assetNote: '',
+              savingAsset: false
+            });
+            wx.showToast({ title: '已上传', icon: 'success' });
+            this.load();
+          })
+          .catch((err) => this.setData({ error: api.errorText(err), savingAsset: false }));
+      }
+    });
+  },
+
   openAsset(e) {
     wx.navigateTo({ url: `/pages/asset/asset?id=${e.currentTarget.dataset.id}` });
   },

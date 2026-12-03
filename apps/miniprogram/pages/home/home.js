@@ -9,6 +9,7 @@ Page({
     canWork: false,
     canVerify: false,
     canBrowse: false,
+    todoCount: 0,
     error: ''
   },
 
@@ -63,6 +64,15 @@ Page({
       .catch((err) => {
         this.setData({ error: api.errorText(err) });
       });
+
+    api
+      .request('/inbox/me')
+      .then((body) => this.setData({ todoCount: body.total || 0 }))
+      .catch(() => this.setData({ todoCount: 0 }));
+  },
+
+  goInbox() {
+    wx.navigateTo({ url: '/pages/inbox/inbox' });
   },
 
   goVerify() {
@@ -111,6 +121,10 @@ Page({
 
   goHandovers() {
     wx.navigateTo({ url: '/pages/handovers/handovers' });
+  },
+
+  goAnchors() {
+    wx.navigateTo({ url: '/pages/anchors/anchors' });
   },
 
   goGames() {

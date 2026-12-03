@@ -15,6 +15,7 @@
 | 0009 上下文目录 | Accepted | `src/contexts` | 边界检查 | — |
 | 0010 生命周期/事务/所有权 | Accepted | `projects-access`、`games.service`、`check-boundaries` | 项目锁、游戏结算、所有权门禁 | 事件/订阅契约 |
 | 0011 ArtFlow 经验 | Accepted | 交接快照、锁后校验 | `heritage.e2e` 快照用例 | OCC、outbox、读面声明 |
+| 0012 待办/文件/锚点 | Accepted（预览） | `contexts/discovery`、`asset_files`、`anchors` | `inbox`/`files`/`anchors` e2e | 文件配额与备份、锚点治理 U-05 |
 
 ## 本轮（第三轮评审后）补充
 

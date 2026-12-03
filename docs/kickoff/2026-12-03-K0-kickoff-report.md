@@ -545,6 +545,16 @@ migrations/  seed/
 
 体验版 `0.2.6` 已上传（85.6 KB）。
 
+### E-29 待办聚合、真实文件上传与共享业务锚点（2026-12-03）
+
+- **待办聚合**：新增只读聚合 Context `contexts/discovery`（`GET /inbox/me`），本身不拥有任何表；条目来自 Social（待回应邀请、待确认时间）、Collaboration（7 天内到期或逾期任务，经 `OpenTasksService` 契约）、Knowledge（30 天内指向本人部门的交接包，经 `HeritageService` 契约）。观察者返回空；待核验成员 403。小程序新增“我的待办”页，首页显示数量入口。
+- **真实文件上传**：新增 `asset_files`（迁移 `016`，归属 Knowledge）与 `asset_versions.kind = 'file'`；`POST /projects/:id/assets/file`、`POST /assets/:id/versions/file` 使用 multipart，10 MB 上限，扩展名白名单；`GET /files/:id` 每次按项目读权限重新授权，返回 `attachment` + `nosniff`。存储为本地 `UPLOAD_DIR`，预览栈加 `ieh_uploads` 卷。文件版本与文本/链接版本同样参与固定引用，交接包快照保留原版本 `fileId`。
+- **共享业务锚点**：迁移 `017`（归属 Collaboration）仅含 `anchors` / `anchor_links`，链接为不透明引用（project/memory/handover/asset/external），读取锚点不绕过来源业务授权；建锚与加链接要求现任成员。**所有者、终止与治理规则仍为 U-05，未在本轮决定**；本轮无关闭/转移/删除操作。小程序新增锚点列表与详情（关联已有项目/记忆/交接，或外部链接）。
+- 测试：23 个测试文件 101 个用例通过（新增待办 3、文件 3、锚点 3），覆盖越权上传、非法类型、固定版本文件、锚点不授予项目权限、待核验/观察者边界。
+- 预览验证：API 已部署；真实账号冒烟显示 `login 201 / inbox 200 / upload 201 / download 200 / anchor 201 / link 201`；开发者工具自动化 9/9（首页入口 → 待办页 → 建锚点 → 加外部链接 → 详情可见）。体验版 `0.2.7` 已上传（100.3 KB）。
+
+已知限制：预览文件存本机卷，未做配额、病毒扫描、对象存储与备份；5 Mbps 出网带宽下的下载体验未测。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

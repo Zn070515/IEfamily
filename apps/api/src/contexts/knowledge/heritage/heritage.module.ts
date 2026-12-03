@@ -7,5 +7,6 @@ import { HeritageService } from './heritage.service';
   imports: [CollaborationContextModule],
   controllers: [HeritageController],
   providers: [HeritageService],
+  exports: [HeritageService],
 })
 export class HeritageModule {}

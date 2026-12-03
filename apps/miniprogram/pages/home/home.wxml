@@ -15,6 +15,14 @@
     </view>
   </view>
 
+  <view class="card" wx:if="{{todoCount > 0}}" bindtap="goInbox">
+    <view class="row">
+      <view class="title" style="font-size: 30rpx;">我的待办</view>
+      <view class="badge badge-pending">{{todoCount}} 项</view>
+    </view>
+    <view class="muted" style="margin-top: 6rpx;">邀请、时间确认、临期任务与传承交接 ›</view>
+  </view>
+
   <view class="card">
     <view class="row">
       <view class="title" style="font-size: 30rpx;">文化区</view>
@@ -37,6 +45,10 @@
       <view>共同记忆</view>
       <view class="muted">已确认的经历 ›</view>
     </view>
+    <view class="item row" bindtap="goAnchors">
+      <view>业务锚点</view>
+      <view class="muted">同一件事的项目、资产与记忆 ›</view>
+    </view>
   </view>
 
   <view class="card">
@@ -48,6 +60,7 @@
     <button wx:if="{{canVerify}}" class="btn btn-ghost" bindtap="goVerify">成员核验</button>
 
     <button wx:if="{{canWork}}" class="btn btn-ghost" bindtap="goSchedule">我的日程</button>
+    <button wx:if="{{canWork}}" class="btn btn-ghost" bindtap="goInbox">我的待办</button>
     <button wx:if="{{canBrowse}}" class="btn btn-ghost" bindtap="goProjects">共享项目</button>
     <button wx:if="{{canBrowse}}" class="btn btn-ghost" bindtap="goHandovers">传承交接</button>
 

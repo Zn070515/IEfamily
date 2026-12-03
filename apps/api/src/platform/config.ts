@@ -7,4 +7,6 @@ export const config = {
   adminPassword: process.env.ADMIN_PASSWORD || 'admin-dev-password',
   wechatAppId: process.env.WECHAT_APPID || 'wx63cbd1b9e4a9d7ec',
   wechatAppSecret: process.env.WECHAT_APP_SECRET || '',
+  uploadDir: process.env.UPLOAD_DIR || `${process.cwd()}/data/uploads`,
+  maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024),
 };

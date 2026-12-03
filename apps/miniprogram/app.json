@@ -24,7 +24,10 @@
     "pages/memory-create/memory-create",
     "pages/memory/memory",
     "pages/slots/slots",
-    "pages/schedule/schedule"
+    "pages/schedule/schedule",
+    "pages/inbox/inbox",
+    "pages/anchors/anchors",
+    "pages/anchor/anchor"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

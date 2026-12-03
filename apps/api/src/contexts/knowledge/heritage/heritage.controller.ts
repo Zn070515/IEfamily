@@ -1,8 +1,22 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { createReadStream } from 'node:fs';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { Current } from '../../membership/auth/current.decorator';
+import { config } from '../../../platform/config';
 import type { SessionAccount } from '../../../platform/session-account';
 import { HeritageService } from './heritage.service';
+import { uploadPath } from './file-storage';
 
 const AssetBody = z.object({
   title: z.string().min(1).max(120),
@@ -14,6 +28,11 @@ const AssetBody = z.object({
 const VersionBody = z.object({
   kind: z.enum(['link', 'text']),
   content: z.string().min(1).max(5000),
+  note: z.string().max(500).default(''),
+});
+
+const FileAssetBody = z.object({
+  title: z.string().trim().min(1).max(120),
   note: z.string().max(500).default(''),
 });
 
@@ -47,6 +66,46 @@ export class HeritageController {
   @Post('assets/:id/versions')
   addVersion(@Current() actor: SessionAccount, @Param('id') id: string, @Body() body: unknown) {
     return this.heritage.addVersion(actor, id, VersionBody.parse(body));
+  }
+
+  @Post('projects/:id/assets/file')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: config.maxUploadBytes } }))
+  createFileAsset(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @UploadedFile() file: any,
+    @Body() body: any,
+  ) {
+    const input = FileAssetBody.parse({ title: body.title, note: body.note || '' });
+    return this.heritage.createFileAsset(actor, id, input, file);
+  }
+
+  @Post('assets/:id/versions/file')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: config.maxUploadBytes } }))
+  addFileVersion(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @UploadedFile() file: any,
+    @Body() body: any,
+  ) {
+    return this.heritage.addFileVersion(actor, id, body.note || '', file);
+  }
+
+  @Get('files/:id')
+  async download(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: any,
+  ) {
+    const meta = await this.heritage.fileForDownload(actor, id);
+    res.set({
+      'Content-Type': meta.mime,
+      'Content-Length': String(meta.bytes),
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(meta.originalName)}`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=60',
+    });
+    return new StreamableFile(createReadStream(uploadPath(meta.storageKey)));
   }
 
   @Post('projects/:id/handovers')

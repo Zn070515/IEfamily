@@ -1,0 +1,61 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <block wx:if="{{anchor}}">
+    <view class="card">
+      <view class="title">{{anchor.title}}</view>
+      <view wx:if="{{anchor.description}}" class="muted">{{anchor.description}}</view>
+      <view class="muted" style="margin-top: 6rpx;">{{links.length}} 个关联 · 打开后仍按各业务权限校验</view>
+    </view>
+
+    <view wx:if="{{links.length === 0}}" class="card muted">还没有关联</view>
+    <view
+      class="card row"
+      wx:for="{{links}}"
+      wx:key="id"
+      data-kind="{{item.kind}}"
+      data-ref-id="{{item.refId}}"
+      data-url="{{item.url}}"
+      bindtap="openLink"
+    >
+      <view>
+        <view>{{item.label}}</view>
+        <view class="muted">{{item.kind === 'external' ? item.url : '打开来源业务 ›'}}</view>
+      </view>
+      <view class="badge badge-readonly">{{item.kindText}}</view>
+    </view>
+
+    <view wx:if="{{canWrite}}" class="card">
+      <view class="title" style="font-size: 30rpx;">关联已有业务</view>
+      <view wx:if="{{targets.length === 0}}" class="muted" style="margin-top: 10rpx;">暂无可关联的项目、记忆或交接</view>
+      <block wx:else>
+        <view class="field" style="margin-top: 16rpx;">
+          <view class="label">对象</view>
+          <picker mode="selector" range="{{targetTitles}}" value="{{targetIndex}}" bindchange="onTarget">
+            <view class="input">{{targetTitles[targetIndex]}}</view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="label">在锚点中的名称</view>
+          <input class="input" value="{{label}}" bindinput="onLabel" placeholder="留空则使用对象名称" />
+        </view>
+        <button class="btn" loading="{{saving}}" bindtap="addTarget">添加关联</button>
+      </block>
+    </view>
+
+    <view wx:if="{{canWrite}}" class="card">
+      <view class="title" style="font-size: 30rpx;">外部链接</view>
+      <view class="field" style="margin-top: 16rpx;">
+        <view class="label">链接</view>
+        <input class="input" value="{{externalUrl}}" bindinput="onExternalUrl" placeholder="https://" />
+      </view>
+      <view class="field">
+        <view class="label">名称</view>
+        <input class="input" value="{{externalLabel}}" bindinput="onExternalLabel" placeholder="例如：ArtFlow 赛事页" />
+      </view>
+      <button class="btn btn-ghost" loading="{{saving}}" bindtap="addExternal">添加外部链接</button>
+      <view class="muted" style="margin-top: 8rpx;">外部链接在列表中点按会复制网址，不会在应用内打开。</view>
+    </view>
+  </block>
+</view>

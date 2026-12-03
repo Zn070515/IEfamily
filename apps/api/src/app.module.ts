@@ -9,6 +9,7 @@ import { CollaborationContextModule } from './contexts/collaboration/collaborati
 import { CompositionContextModule } from './contexts/composition/composition.module';
 import { ExperienceContextModule } from './contexts/experience/experience.module';
 import { KnowledgeContextModule } from './contexts/knowledge/knowledge.module';
+import { DiscoveryContextModule } from './contexts/discovery/discovery.module';
 
 /**
  * Application host. It wires contexts and global concerns only; each context
@@ -22,6 +23,7 @@ import { KnowledgeContextModule } from './contexts/knowledge/knowledge.module';
     CompositionContextModule,
     ExperienceContextModule,
     KnowledgeContextModule,
+    DiscoveryContextModule,
   ],
   controllers: [AppController],
   providers: [

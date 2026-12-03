@@ -115,6 +115,11 @@
           <input class="input" value="{{assetNote}}" bindinput="onAssetNote" placeholder="版本说明（可选）" />
         </view>
         <button class="btn" loading="{{savingAsset}}" bindtap="createAsset">创建资产</button>
+        <button
+          class="btn btn-ghost"
+          loading="{{savingAsset}}"
+          bindtap="chooseFileAsset"
+        >选择文件上传（10 MB 内）</button>
       </view>
     </view>
 

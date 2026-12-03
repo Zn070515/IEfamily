@@ -11,12 +11,22 @@
     <view class="card" wx:for="{{versions}}" wx:key="version">
       <view class="row">
         <view class="title" style="font-size: 30rpx;">V{{item.version}}</view>
-        <view class="badge {{item.kind === 'link' ? 'badge-readonly' : 'badge-active'}}">
-          {{item.kind === 'link' ? '链接' : '文本'}}
+        <view class="badge {{item.kind === 'file' ? 'badge-pending' : (item.kind === 'link' ? 'badge-readonly' : 'badge-active')}}">
+          {{item.kind === 'file' ? '文件' : (item.kind === 'link' ? '链接' : '文本')}}
         </view>
       </view>
       <view wx:if="{{item.note}}" class="muted">{{item.note}}</view>
-      <view style="margin-top: 10rpx; word-break: break-all;">{{item.content}}</view>
+      <block wx:if="{{item.kind === 'file'}}">
+        <view style="margin-top: 10rpx;">{{item.fileName}} · {{item.sizeText}}</view>
+        <button
+          class="btn btn-ghost"
+          style="margin-top: 10rpx;"
+          data-file-id="{{item.fileId}}"
+          data-file-name="{{item.fileName}}"
+          bindtap="downloadVersion"
+        >下载 V{{item.version}}</button>
+      </block>
+      <view wx:else style="margin-top: 10rpx; word-break: break-all;">{{item.content}}</view>
     </view>
 
     <view class="card">
@@ -36,6 +46,9 @@
         <input class="input" value="{{note}}" bindinput="onNote" placeholder="例如：补充流程" />
       </view>
       <button class="btn" loading="{{saving}}" bindtap="addVersion">保存为下一版</button>
+      <button class="btn btn-ghost" loading="{{saving}}" bindtap="uploadVersion">
+        上传文件作为下一版（10 MB 内）
+      </button>
     </view>
   </block>
 </view>

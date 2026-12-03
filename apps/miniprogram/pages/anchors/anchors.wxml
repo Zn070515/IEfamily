@@ -1,0 +1,32 @@
+<view class="page">
+  <view class="card">
+    <view class="title">业务锚点</view>
+    <view class="muted">把同一件事的项目、资产、记忆、交接和外部链接放在一起。锚点只做分组，不改变各业务的权限。</view>
+  </view>
+
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:elif="{{items.length === 0}}" class="card muted">还没有锚点</view>
+
+  <view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+    <view class="row">
+      <view class="title" style="font-size: 30rpx;">{{item.title}}</view>
+      <view class="badge badge-active">{{item.linkCount}} 个关联</view>
+    </view>
+    <view wx:if="{{item.description}}" class="muted" style="margin-top: 6rpx;">{{item.description}}</view>
+    <view class="muted" style="margin-top: 4rpx;">{{item.createdText}} ›</view>
+  </view>
+
+  <view wx:if="{{canWrite}}" class="card">
+    <view class="title" style="font-size: 30rpx;">新建锚点</view>
+    <view class="field" style="margin-top: 16rpx;">
+      <view class="label">名称</view>
+      <input class="input" value="{{title}}" bindinput="onTitle" placeholder="例如：院十佳 2027" />
+    </view>
+    <view class="field">
+      <view class="label">说明</view>
+      <input class="input" value="{{description}}" bindinput="onDescription" placeholder="可选" />
+    </view>
+    <button class="btn" loading="{{saving}}" bindtap="create">创建锚点</button>
+  </view>
+</view>

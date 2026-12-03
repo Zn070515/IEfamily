@@ -23,7 +23,10 @@ services:
       ADMIN_PASSWORD: ${IEH_ADMIN_PASSWORD:?set IEH_ADMIN_PASSWORD}
       WECHAT_APPID: ${WECHAT_APPID:-wx63cbd1b9e4a9d7ec}
       WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
+      UPLOAD_DIR: /app/data/uploads
       PORT: "3000"
+    volumes:
+      - ieh_uploads:/app/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -47,3 +50,4 @@ services:
 volumes:
   ieh_pgdata:
   ieh_caddy_data:
+  ieh_uploads:

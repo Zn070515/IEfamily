@@ -1,8 +1,21 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { pool, withTx } from '../../../platform/db';
+import { config } from '../../../platform/config';
 import type { SessionAccount } from '../../../platform/session-account';
 import { ProjectsAccessService } from '../../collaboration/projects/projects-access.service';
 import { isActive, latestMembership } from '../../membership/access';
+import {
+  allowedMime,
+  decodeFileName,
+  removeUpload,
+  storeUpload,
+  type UploadFile,
+} from './file-storage';
 
 type AssetInput = { title: string; kind: 'link' | 'text'; content: string; note: string };
 type VersionInput = { kind: 'link' | 'text'; content: string; note: string };
@@ -25,11 +38,26 @@ export class HeritageService {
 
   private async versionsOf(assetId: string) {
     const r = await pool.query(
-      `SELECT version, kind, content, note, created_by, created_at
-         FROM asset_versions WHERE asset_id = $1 ORDER BY version DESC`,
+      `SELECT v.version, v.kind, v.content, v.note, v.created_by, v.created_at,
+              f.id AS file_id, f.original_name, f.mime, f.bytes
+         FROM asset_versions v
+         LEFT JOIN asset_files f ON f.asset_id = v.asset_id AND f.version = v.version
+        WHERE v.asset_id = $1
+        ORDER BY v.version DESC`,
       [assetId],
     );
-    return r.rows;
+    return r.rows.map((x) => ({
+      version: x.version,
+      kind: x.kind,
+      content: x.content,
+      note: x.note,
+      createdBy: x.created_by,
+      createdAt: x.created_at,
+      fileId: x.file_id || null,
+      fileName: x.original_name || null,
+      mime: x.mime || null,
+      bytes: x.bytes || null,
+    }));
   }
 
   async createAsset(actor: SessionAccount, projectId: string, input: AssetInput) {
@@ -109,12 +137,132 @@ export class HeritageService {
     return this.getAsset(actor, assetId);
   }
 
+  private validateUpload(file: UploadFile | undefined): { mime: string; name: string } {
+    if (!file) throw new BadRequestException('file is required');
+    if (file.size > config.maxUploadBytes) {
+      throw new BadRequestException('file is too large');
+    }
+    const name = decodeFileName(file.originalname);
+    const mime = allowedMime(name);
+    if (!mime) throw new BadRequestException('unsupported file type');
+    return { mime, name };
+  }
+
+  async createFileAsset(
+    actor: SessionAccount,
+    projectId: string,
+    input: { title: string; note: string },
+    file: UploadFile | undefined,
+  ) {
+    await this.access.requireWrite(actor, projectId);
+    const { mime, name } = this.validateUpload(file);
+    const upload = file as UploadFile;
+    const stored = await storeUpload(upload);
+    try {
+      const assetId = await withTx(async (c) => {
+        await this.access.lockActiveProject(c, projectId, actor.id);
+        const a = await c.query(
+          `INSERT INTO assets (project_id, title, created_by)
+           VALUES ($1, $2, $3) RETURNING id`,
+          [projectId, input.title.trim(), actor.id],
+        );
+        const id = a.rows[0].id as string;
+        await c.query(
+          `INSERT INTO asset_versions (asset_id, version, kind, content, note, created_by)
+           VALUES ($1, 1, 'file', $2, $3, $4)`,
+          [id, name, input.note.trim(), actor.id],
+        );
+        await c.query(
+          `INSERT INTO asset_files
+             (asset_id, version, original_name, mime, bytes, storage_key, sha256, created_by)
+           VALUES ($1, 1, $2, $3, $4, $5, $6, $7)`,
+          [id, name, mime, upload.size, stored.key, stored.sha256, actor.id],
+        );
+        return id;
+      });
+      return this.getAsset(actor, assetId);
+    } catch (e) {
+      await removeUpload(stored.key);
+      throw e;
+    }
+  }
+
+  async addFileVersion(
+    actor: SessionAccount,
+    assetId: string,
+    note: string,
+    file: UploadFile | undefined,
+  ) {
+    const asset = await this.assetProject(assetId);
+    await this.access.requireWrite(actor, asset.project_id);
+    const { mime, name } = this.validateUpload(file);
+    const upload = file as UploadFile;
+    const stored = await storeUpload(upload);
+    try {
+      await withTx(async (c) => {
+        await c.query('SELECT id FROM assets WHERE id = $1 FOR UPDATE', [assetId]);
+        await this.access.lockActiveProject(c, asset.project_id, actor.id);
+        const next = await c.query(
+          'SELECT COALESCE(max(version), 0) + 1 AS v FROM asset_versions WHERE asset_id = $1',
+          [assetId],
+        );
+        const version = next.rows[0].v as number;
+        await c.query(
+          `INSERT INTO asset_versions (asset_id, version, kind, content, note, created_by)
+           VALUES ($1, $2, 'file', $3, $4, $5)`,
+          [assetId, version, name, note.trim(), actor.id],
+        );
+        await c.query(
+          `INSERT INTO asset_files
+             (asset_id, version, original_name, mime, bytes, storage_key, sha256, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            assetId,
+            version,
+            name,
+            mime,
+            upload.size,
+            stored.key,
+            stored.sha256,
+            actor.id,
+          ],
+        );
+      });
+      return this.getAsset(actor, assetId);
+    } catch (e) {
+      await removeUpload(stored.key);
+      throw e;
+    }
+  }
+
+  /** Authorizes a private download; the controller streams the returned key. */
+  async fileForDownload(actor: SessionAccount, fileId: string) {
+    const r = await pool.query(
+      `SELECT f.id, f.original_name, f.mime, f.bytes, f.storage_key, a.project_id
+         FROM asset_files f JOIN assets a ON a.id = f.asset_id
+        WHERE f.id = $1`,
+      [fileId],
+    );
+    if (r.rowCount === 0) throw new NotFoundException('file not found');
+    const row = r.rows[0];
+    await this.access.requireRead(actor, row.project_id);
+    return {
+      id: row.id,
+      originalName: row.original_name,
+      mime: row.mime,
+      bytes: row.bytes,
+      storageKey: row.storage_key,
+    };
+  }
+
   private async resolveRefs(refs: RefInput[]) {
     const out = [];
     for (const ref of refs) {
       const r = await pool.query(
-        `SELECT a.id AS asset_id, a.title, v.version, v.kind, v.content, v.note
+        `SELECT a.id AS asset_id, a.title, v.version, v.kind, v.content, v.note,
+                f.id AS file_id, f.original_name
            FROM asset_versions v JOIN assets a ON a.id = v.asset_id
+           LEFT JOIN asset_files f ON f.asset_id = v.asset_id AND f.version = v.version
           WHERE a.id = $1 AND v.version = $2`,
         [ref.assetId, ref.version],
       );
@@ -127,6 +275,8 @@ export class HeritageService {
           kind: x.kind,
           content: x.content,
           note: x.note,
+          fileId: x.file_id || null,
+          fileName: x.original_name || null,
         });
       }
     }
@@ -232,6 +382,27 @@ export class HeritageService {
     const out = [];
     for (const row of r.rows) out.push(await this.handoverDetail(row));
     return out;
+  }
+
+  /** Read contract for Inbox: recent handovers addressed to the member's department. */
+  async incomingHandovers(accountId: string) {
+    const membership = await latestMembership(accountId);
+    if (!isActive(membership) || !membership?.department_code) return [];
+    const r = await pool.query(
+      `SELECT id, project_title, summary, created_at
+         FROM handover_packages
+        WHERE successor_department_code = $1
+          AND created_at > now() - interval '30 days'
+        ORDER BY created_at DESC
+        LIMIT 10`,
+      [membership.department_code],
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      projectTitle: x.project_title,
+      summary: x.summary,
+      createdAt: x.created_at,
+    }));
   }
 
   async getHandover(actor: SessionAccount, id: string) {

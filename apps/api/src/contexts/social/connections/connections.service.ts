@@ -215,6 +215,51 @@ export class ConnectionsService {
     return this.listSlots(actor, connectionId);
   }
 
+  /** Read contract for Inbox: invitations waiting on this member. */
+  async pendingInvitations(accountId: string) {
+    const r = await pool.query(
+      `SELECT c.id, c.topic, c.message, c.created_at, a.display_name AS from_name
+         FROM connections c JOIN accounts a ON a.id = c.from_id
+        WHERE c.to_id = $1 AND c.status = 'invited'
+        ORDER BY c.created_at DESC
+        LIMIT 20`,
+      [accountId],
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      topic: x.topic,
+      message: x.message,
+      createdAt: x.created_at,
+      fromName: x.from_name,
+    }));
+  }
+
+  /** Read contract for Inbox: proposals from the counterpart awaiting confirmation. */
+  async pendingProposals(accountId: string) {
+    const r = await pool.query(
+      `SELECT s.id, s.starts_at, s.minutes, c.id AS connection_id, c.topic,
+              a.display_name AS proposer_name
+         FROM connection_slots s
+         JOIN connections c ON c.id = s.connection_id
+         JOIN accounts a ON a.id = s.proposed_by
+        WHERE s.status = 'proposed'
+          AND s.proposed_by <> $1
+          AND c.status = 'accepted'
+          AND (c.from_id = $1 OR c.to_id = $1)
+        ORDER BY s.starts_at
+        LIMIT 20`,
+      [accountId],
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      connectionId: x.connection_id,
+      topic: x.topic,
+      startsAt: x.starts_at,
+      minutes: x.minutes,
+      proposerName: x.proposer_name,
+    }));
+  }
+
   /** Read contract for Schedule: confirmed upcoming slots for a member. */
   async upcomingScheduled(accountId: string) {
     const r = await pool.query(
