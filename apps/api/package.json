@@ -38,5 +38,6 @@
     "typescript": "^5.7.0",
     "unplugin-swc": "^2.0.0",
     "vitest": "^4.1.12"
-  }
+  },
+  "version": "0.4.0"
 }
