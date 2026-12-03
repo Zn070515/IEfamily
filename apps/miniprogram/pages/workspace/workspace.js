@@ -1,12 +1,21 @@
 const api = require('../../utils/api');
 
+/**
+ * @typedef {{code: string, name: string, description: string, implemented: boolean, visible: boolean}} WorkspaceModule
+ * @typedef {{id: string, title: string, visibility: string}} WorkItem
+ * @typedef {{id: string, displayName: string, username?: string}} MemberItem
+ */
+
 Page({
   data: {
     code: '',
     deptName: '',
+    /** @type {{modules: WorkspaceModule[]}} */
     layout: { modules: [] },
+    /** @type {WorkItem[]} */
     workItems: [],
     workReadOnly: true,
+    /** @type {MemberItem[]} */
     members: [],
     editable: false,
     loading: true,

@@ -46,10 +46,7 @@
 
     <button wx:if="{{canVerify}}" class="btn btn-ghost" bindtap="goVerify">成员核验</button>
 
-    <view class="item row" style="margin-top: 8rpx;">
-      <view>共享项目</view>
-      <view class="muted">即将开放</view>
-    </view>
+    <button wx:if="{{canBrowse}}" class="btn btn-ghost" bindtap="goProjects">共享项目</button>
 
     <button wx:if="{{canBrowse}}" class="btn btn-ghost" bindtap="goDepts">浏览其他部门</button>
 

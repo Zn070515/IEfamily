@@ -1,9 +1,12 @@
 const api = require('../../utils/api');
 
+/** @typedef {{id: string, username: string, displayName: string}} PendingMember */
+
 Page({
   data: {
     deptCode: '',
     deptName: '',
+    /** @type {PendingMember[]} */
     pending: [],
     loading: false,
     error: ''

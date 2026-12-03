@@ -1,7 +1,10 @@
 const api = require('../../utils/api');
 
+/** @typedef {{code: string, name: string, board: string, kind: string}} Department */
+
 Page({
   data: {
+    /** @type {Array<{board: string, items: Department[]}>} */
     groups: [],
     loading: true,
     error: ''

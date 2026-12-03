@@ -1,0 +1,92 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <block wx:if="{{project}}">
+    <view class="card">
+      <view class="row">
+        <view class="title">{{project.title}}</view>
+        <view class="badge {{project.status === 'completed' ? 'badge-ended' : 'badge-active'}}">
+          {{project.status === 'completed' ? '已结束' : '进行中'}}
+        </view>
+      </view>
+      <view class="muted">
+        {{project.mode === 'internal' ? '内部项目' : '公开项目'}} · {{participants.length}} 名参与者
+      </view>
+      <view wx:if="{{project.description}}" style="margin-top: 12rpx;">{{project.description}}</view>
+
+      <view class="item" wx:for="{{participants}}" wx:key="id">
+        <view class="row">
+          <view>{{item.displayName}}</view>
+          <view class="badge {{item.role === 'owner' ? 'badge-active' : 'badge-readonly'}}">
+            {{item.role === 'owner' ? '负责人' : '成员'}}
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{canManage}}">
+      <view class="title" style="font-size: 30rpx;">添加参与者</view>
+      <view class="row" style="margin-top: 16rpx;">
+        <input class="input" style="flex:1;" value="{{memberQuery}}" bindinput="onMemberQuery" placeholder="按姓名搜索" />
+        <button class="btn" style="margin:0 0 0 12rpx; padding: 12rpx 24rpx;" bindtap="searchMembers">搜索</button>
+      </view>
+      <view class="item row" wx:for="{{memberResults}}" wx:key="id">
+        <view>{{item.displayName}} <text class="muted">{{item.departmentName}}</text></view>
+        <button class="btn" style="margin:0; padding: 6rpx 20rpx; font-size: 22rpx;" data-id="{{item.id}}" bindtap="addParticipant">添加</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title" style="font-size: 30rpx;">任务</view>
+      <view wx:if="{{tasks.length === 0}}" class="muted" style="margin-top: 12rpx;">还没有任务</view>
+      <view class="item" wx:for="{{tasks}}" wx:key="id">
+        <view class="row">
+          <view>{{item.title}}</view>
+          <view class="badge {{item.status === 'done' ? 'badge-active' : (item.status === 'doing' ? 'badge-pending' : 'badge-ended')}}">
+            {{item.status === 'done' ? '已完成' : (item.status === 'doing' ? '进行中' : '待开始')}}
+          </view>
+        </view>
+        <view class="muted" style="margin-top: 4rpx;">
+          负责人：{{item.assigneeName || '未分配'}}{{item.dueDate ? ' · 截止 ' + item.dueDate : ''}}
+        </view>
+        <view wx:if="{{canWrite}}" class="row" style="margin-top: 10rpx;">
+          <button wx:if="{{item.status !== 'doing'}}" class="btn" style="margin:0; padding: 6rpx 20rpx; font-size: 22rpx;" data-task-id="{{item.id}}" data-status="doing" bindtap="setStatus">开始</button>
+          <button wx:if="{{item.status !== 'done'}}" class="btn" style="margin:0 0 0 8rpx; padding: 6rpx 20rpx; font-size: 22rpx;" data-task-id="{{item.id}}" data-status="done" bindtap="setStatus">完成</button>
+          <button wx:if="{{item.status === 'done'}}" class="btn btn-ghost" style="margin:0; padding: 6rpx 20rpx; font-size: 22rpx;" data-task-id="{{item.id}}" data-status="todo" bindtap="setStatus">重开</button>
+        </view>
+      </view>
+
+      <view wx:if="{{canWrite}}" style="margin-top: 20rpx;">
+        <view class="field">
+          <view class="label">新任务</view>
+          <input class="input" value="{{newTitle}}" bindinput="onNewTitle" placeholder="任务标题" />
+        </view>
+        <view class="field">
+          <view class="label">负责人</view>
+          <picker mode="selector" range="{{assigneeOptions}}" value="{{assigneeIndex}}" bindchange="onAssignee">
+            <view class="input">{{assigneeOptions[assigneeIndex]}}</view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="label">截止日期</view>
+          <picker mode="date" value="{{dueDate}}" bindchange="onDueDate">
+            <view class="input">{{dueDate || '选择日期'}}</view>
+          </picker>
+        </view>
+        <button class="btn" loading="{{saving}}" bindtap="addTask">添加任务</button>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{canWrite}}">
+      <button class="btn" bindtap="complete">结束项目</button>
+      <view class="muted" style="margin-top: 12rpx;">结束后任务不可再修改，但仍可写复盘。</view>
+    </view>
+
+    <view class="card" wx:if="{{project.status === 'completed'}}">
+      <view class="title" style="font-size: 30rpx;">复盘</view>
+      <textarea class="input" style="margin-top: 12rpx;" value="{{retroText}}" bindinput="onRetro" placeholder="记录经验与待改进项" />
+      <button class="btn" bindtap="saveRetro">保存复盘</button>
+    </view>
+  </block>
+</view>

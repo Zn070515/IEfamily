@@ -1,0 +1,46 @@
+<view class="page">
+  <view class="card">
+    <view class="row">
+      <view class="title">共享项目</view>
+      <button class="btn" style="margin:0; padding: 8rpx 24rpx; font-size: 24rpx;" bindtap="toggleCreate">
+        {{showCreate ? '收起' : '新建'}}
+      </button>
+    </view>
+    <view class="muted">跨部门协作；参与成员共同编辑，非参与者按模式只读或不可见</view>
+  </view>
+
+  <view class="card" wx:if="{{showCreate}}">
+    <view class="field">
+      <view class="label">项目名称</view>
+      <input class="input" value="{{title}}" bindinput="onTitle" placeholder="例如：十佳决赛协作" />
+    </view>
+    <view class="field">
+      <view class="label">说明</view>
+      <textarea class="input" value="{{description}}" bindinput="onDescription" placeholder="目标与范围" />
+    </view>
+    <view class="field">
+      <view class="label">可见模式</view>
+      <picker mode="selector" range="{{modeLabels}}" value="{{modeIndex}}" bindchange="onMode">
+        <view class="input">{{modeLabels[modeIndex]}}</view>
+      </picker>
+    </view>
+    <button class="btn" loading="{{creating}}" bindtap="create">创建项目</button>
+  </view>
+
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:elif="{{projects.length === 0}}" class="card muted">还没有可见的共享项目</view>
+
+  <view class="card" wx:for="{{projects}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+    <view class="row">
+      <view class="title" style="font-size: 30rpx;">{{item.title}}</view>
+      <view class="badge {{item.status === 'completed' ? 'badge-ended' : 'badge-active'}}">
+        {{item.status === 'completed' ? '已结束' : '进行中'}}
+      </view>
+    </view>
+    <view class="muted" style="margin-top: 6rpx;">
+      {{item.mode === 'internal' ? '内部项目' : '公开项目'}} · {{item.participantCount}} 人 · 任务 {{item.doneCount}}/{{item.taskCount}}
+    </view>
+  </view>
+</view>

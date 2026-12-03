@@ -1,10 +1,13 @@
 const api = require('../../utils/api');
 
+/** @typedef {{id: string, title: string, visibility: string}} WorkItem */
+
 Page({
   data: {
     code: '',
     deptName: '',
     readOnly: true,
+    /** @type {WorkItem[]} */
     items: [],
     title: '',
     visibilityIndex: 0,

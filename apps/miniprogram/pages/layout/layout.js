@@ -1,11 +1,15 @@
 const api = require('../../utils/api');
 
+/** @typedef {{code: string, name: string, implemented: boolean}} LayoutModule */
+
 Page({
   data: {
     code: '',
     deptName: '',
     version: 0,
+    /** @type {LayoutModule[]} */
     modules: [],
+    /** @type {LayoutModule[]} */
     available: [],
     loading: true,
     saving: false,

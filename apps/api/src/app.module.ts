@@ -11,6 +11,9 @@ import { AdminController } from './admin/admin.controller';
 import { DepartmentsController } from './departments/departments.controller';
 import { WorkspaceController } from './workspace/workspace.controller';
 import { WorkspaceService } from './workspace/workspace.service';
+import { ProjectsController } from './projects/projects.controller';
+import { ProjectsService } from './projects/projects.service';
+import { MembersController } from './members/members.controller';
 
 @Module({
   controllers: [
@@ -21,11 +24,14 @@ import { WorkspaceService } from './workspace/workspace.service';
     AdminController,
     DepartmentsController,
     WorkspaceController,
+    ProjectsController,
+    MembersController,
   ],
   providers: [
     AccountsService,
     WorkService,
     WorkspaceService,
+    ProjectsService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })
