@@ -24,7 +24,7 @@ export const config = {
   clamavHost: process.env.CLAMAV_HOST || '',
   clamavPort: Number(process.env.CLAMAV_PORT || 3310),
   clamavRequired: process.env.CLAMAV_REQUIRED !== '0',
-  registerPerHour: Number(process.env.REGISTER_PER_HOUR || 5),
+  registerPerHour: Number(process.env.REGISTER_PER_HOUR || 30),
 };
 
 /**

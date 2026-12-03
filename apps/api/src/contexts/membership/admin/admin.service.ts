@@ -5,7 +5,10 @@ import type { SessionAccount } from '../../../platform/session-account';
 
 @Injectable()
 export class AdminService {
-  async listMembers(actor: SessionAccount) {
+  async listMembers(
+    actor: SessionAccount,
+    page: { limit: number; offset: number } = { limit: 200, offset: 0 },
+  ) {
     if (actor.kind !== 'admin') throw new ForbiddenException('admin only');
 
     const r = await pool.query(
@@ -16,7 +19,9 @@ export class AdminService {
          FROM accounts a
          LEFT JOIN memberships m ON m.account_id = a.id
          LEFT JOIN departments d ON d.code = COALESCE(m.department_code, a.department_code)
-        ORDER BY a.id, m.created_at DESC`,
+        ORDER BY a.id, m.created_at DESC
+        LIMIT $1 OFFSET $2`,
+      [page.limit, page.offset],
     );
 
     return r.rows

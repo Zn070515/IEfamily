@@ -4,44 +4,62 @@ Page({
   data: {
     box: 'incoming',
     items: [],
+    offset: 0,
+    hasMore: false,
     loading: true,
+    loadingMore: false,
     error: ''
   },
 
   onShow() {
-    this.load();
+    this.load(true);
   },
 
   onPullDownRefresh() {
-    this.load(() => wx.stopPullDownRefresh());
+    this.load(true, () => wx.stopPullDownRefresh());
+  },
+
+  onReachBottom() {
+    this.load(false);
   },
 
   switchBox(e) {
-    this.setData({ box: e.currentTarget.dataset.box }, () => this.load());
+    this.setData({ box: e.currentTarget.dataset.box }, () => this.load(true));
   },
 
-  load(done) {
-    this.setData({ loading: true, error: '' });
+  load(reset, done) {
+    const offset = reset ? 0 : this.data.offset;
+    if (!reset && (!this.data.hasMore || this.data.loadingMore)) {
+      if (done) done();
+      return;
+    }
+    this.setData(
+      reset ? { loading: true, error: '' } : { loadingMore: true, error: '' },
+    );
     api
-      .request(`/connections?box=${this.data.box}`)
-      .then((items) => {
+      .request(`/connections?box=${this.data.box}&limit=50&offset=${offset}`)
+      .then((page) => {
         const labels = {
           invited: '待回应',
           accepted: '进行中',
           declined: '已拒绝',
           completed: '已完成'
         };
+        const items = (reset ? page : this.data.items.concat(page)).map((item) => ({
+          ...item,
+          statusText: labels[item.status] || item.status
+        }));
         this.setData({
-          items: items.map((item) => ({
-            ...item,
-            statusText: labels[item.status] || item.status
-          })),
-          loading: false
+          items,
+          offset: offset + page.length,
+          hasMore: page.length === 50,
+          loading: false,
+          loadingMore: false
         });
         if (done) done();
       })
       .catch((err) => {
-        this.setData({ error: api.errorText(err), loading: false });
+        this.setData({ error: api.errorText(err), loading: false, loadingMore: false });
         if (done) done();
       });
   },
@@ -49,14 +67,14 @@ Page({
   accept(e) {
     api
       .request(`/connections/${e.currentTarget.dataset.id}/accept`, { method: 'POST', data: {} })
-      .then(() => this.load())
+      .then(() => this.load(true))
       .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
   },
 
   decline(e) {
     api
       .request(`/connections/${e.currentTarget.dataset.id}/decline`, { method: 'POST', data: {} })
-      .then(() => this.load())
+      .then(() => this.load(true))
       .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
   },
 
@@ -82,7 +100,7 @@ Page({
       })
       .then(() => {
         wx.showToast({ title: '已记录', icon: 'success' });
-        this.load();
+        this.load(true);
       })
       .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
   }

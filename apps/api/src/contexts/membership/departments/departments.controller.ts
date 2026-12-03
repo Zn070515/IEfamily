@@ -1,7 +1,8 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { Public } from '../auth/public.decorator';
 import { Current } from '../auth/current.decorator';
 import { SessionAccount } from '../../../platform/session-account';
+import { pageFrom } from '../../../platform/pagination';
 import { DepartmentsService } from './departments.service';
 
 @Controller('departments')
@@ -15,7 +16,11 @@ export class DepartmentsController {
   }
 
   @Get(':code/members')
-  members(@Current() actor: SessionAccount, @Param('code') code: string) {
-    return this.departments.members(actor, code);
+  members(
+    @Current() actor: SessionAccount,
+    @Param('code') code: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.departments.members(actor, code, pageFrom(query, 100, 200));
   }
 }

@@ -20,27 +20,27 @@ pool.on('error', (err) => {
 const MIGRATION_LOCK = 481516234;
 
 export async function runMigrations(): Promise<void> {
-  const lockClient = await pool.connect();
+  const client = await pool.connect();
   try {
-    // Waiting on the migration lock must not be cut short by statement_timeout;
+    // Backfills and index builds may legitimately exceed the request timeout;
     // the value is restored before the pooled connection is reused.
-    await lockClient.query('SET statement_timeout = 0');
+    await client.query('SET statement_timeout = 0');
     // Advisory locks are cooperative: a second instance waits here instead of
     // racing on schema_migrations and crashing on a duplicate row.
-    await lockClient.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
-    await migrate();
+    await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
+    await migrate(client);
   } finally {
     try {
-      await lockClient.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]);
-      await lockClient.query(`SET statement_timeout = ${config.dbStatementTimeoutMs}`);
+      await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]);
+      await client.query(`SET statement_timeout = ${config.dbStatementTimeoutMs}`);
     } finally {
-      lockClient.release();
+      client.release();
     }
   }
 }
 
-async function migrate(): Promise<void> {
-  await pool.query(
+async function migrate(client: { query: (text: string, values?: any[]) => Promise<any> }) {
+  await client.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
        name text PRIMARY KEY,
        applied_at timestamptz NOT NULL DEFAULT now()
@@ -53,11 +53,10 @@ async function migrate(): Promise<void> {
     .sort();
 
   for (const name of files) {
-    const done = await pool.query('SELECT 1 FROM schema_migrations WHERE name = $1', [name]);
+    const done = await client.query('SELECT 1 FROM schema_migrations WHERE name = $1', [name]);
     if (done.rowCount) continue;
 
     const sql = readFileSync(join(dir, name), 'utf8');
-    const client = await pool.connect();
     try {
       await client.query('BEGIN');
       await client.query(sql);
@@ -66,8 +65,6 @@ async function migrate(): Promise<void> {
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;
-    } finally {
-      client.release();
     }
   }
 }

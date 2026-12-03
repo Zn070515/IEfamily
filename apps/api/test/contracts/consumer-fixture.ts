@@ -24,6 +24,7 @@ export type ConsumerFixture = {
   successorId: string;
   projectId: string;
   taskTitle: string;
+  assetId: string;
   fileId: string;
   anchorId: string;
   handoverId: string;
@@ -130,6 +131,7 @@ export async function buildConsumerFixture(server: any): Promise<ConsumerFixture
     successorId,
     projectId,
     taskTitle,
+    assetId,
     fileId,
     anchorId: anchor.body.id,
     handoverId: handover.body.id,

@@ -119,4 +119,9 @@ test('pending members cannot search and empty queries return nothing', async () 
   const empty = await search(a1, '   ');
   expect(empty.status).toBe(200);
   expect(empty.body).toEqual([]);
+
+  // LIKE wildcards are matched literally, not as "everything".
+  const wildcard = await search(a1, '%');
+  expect(wildcard.status).toBe(200);
+  expect(wildcard.body).toEqual([]);
 });

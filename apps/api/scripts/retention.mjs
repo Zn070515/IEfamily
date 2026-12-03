@@ -27,8 +27,20 @@ async function pruneAudit() {
     const r = await pool.query('SELECT count(*)::int AS n FROM audit_log WHERE created_at < $1', [at]);
     return r.rows[0].n;
   }
-  const r = await pool.query('DELETE FROM audit_log WHERE created_at < $1', [at]);
-  return r.rowCount;
+  let removed = 0;
+  // Batch the delete so a first-ever retention run does not hold a long lock.
+  for (;;) {
+    const r = await pool.query(
+      `DELETE FROM audit_log
+        WHERE id IN (
+          SELECT id FROM audit_log WHERE created_at < $1 ORDER BY id LIMIT 5000
+        )`,
+      [at],
+    );
+    removed += r.rowCount;
+    if (r.rowCount < 5000) break;
+  }
+  return removed;
 }
 
 async function pruneGames() {
@@ -74,6 +86,7 @@ async function prunePending() {
   if (dryRun) return r.rowCount;
 
   let removed = 0;
+  let skipped = 0;
   for (const row of r.rows) {
     const client = await pool.connect();
     try {
@@ -88,24 +101,17 @@ async function prunePending() {
       await client.query('COMMIT');
       removed += 1;
     } catch {
-      // The account already has business history; keep it and only drop the
-      // pending row so foreign keys stay intact.
+      // The account already has business history (audit rows, bindings, ...).
+      // Roll the whole thing back: deleting only the pending membership would
+      // reserve the username while leaving an account that can never sign in
+      // or re-register. Keep it for manual review instead.
       await client.query('ROLLBACK').catch(() => {});
-      try {
-        await client.query('BEGIN');
-        await client.query(
-          `DELETE FROM memberships WHERE account_id = $1 AND status = 'pending'`,
-          [row.account_id],
-        );
-        await client.query('COMMIT');
-        removed += 1;
-      } catch {
-        await client.query('ROLLBACK').catch(() => {});
-      }
+      skipped += 1;
     } finally {
       client.release();
     }
   }
+  if (skipped > 0) console.log(`retention: ${skipped} pending account(s) kept for manual review`);
   return removed;
 }
 

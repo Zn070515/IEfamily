@@ -5,11 +5,13 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Res,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { pageFrom } from '../../../platform/pagination';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { Current } from '../../membership/auth/current.decorator';
@@ -54,8 +56,12 @@ export class HeritageController {
   }
 
   @Get('projects/:id/assets')
-  listAssets(@Current() actor: SessionAccount, @Param('id') id: string) {
-    return this.heritage.listAssets(actor, id);
+  listAssets(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.heritage.listAssets(actor, id, pageFrom(query, 200, 500));
   }
 
   @Get('assets/:id')
@@ -115,13 +121,17 @@ export class HeritageController {
   }
 
   @Get('projects/:id/handovers')
-  listHandovers(@Current() actor: SessionAccount, @Param('id') id: string) {
-    return this.heritage.listHandovers(actor, id);
+  listHandovers(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.heritage.listHandovers(actor, id, pageFrom(query, 50, 100));
   }
 
   @Get('handovers')
-  listVisible(@Current() actor: SessionAccount) {
-    return this.heritage.listVisibleHandovers(actor);
+  listVisible(@Current() actor: SessionAccount, @Query() query: Record<string, unknown>) {
+    return this.heritage.listVisibleHandovers(actor, pageFrom(query, 50, 100));
   }
 
   @Get('handovers/:id')

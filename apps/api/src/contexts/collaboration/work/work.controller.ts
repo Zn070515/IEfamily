@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Current } from '../../membership/auth/current.decorator';
 import { SessionAccount } from '../../../platform/session-account';
+import { pageFrom } from '../../../platform/pagination';
 import { WorkService } from './work.service';
 
 const CreateBody = z.object({
@@ -14,8 +15,12 @@ export class WorkController {
   constructor(private readonly work: WorkService) {}
 
   @Get(':departmentCode')
-  list(@Current() actor: SessionAccount, @Param('departmentCode') code: string) {
-    return this.work.list(actor, code);
+  list(
+    @Current() actor: SessionAccount,
+    @Param('departmentCode') code: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.work.list(actor, code, pageFrom(query, 100, 200));
   }
 
   @Post(':departmentCode')

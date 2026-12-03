@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
+import { escapeLike } from '../../../platform/sql';
 import type { SessionAccount } from '../../../platform/session-account';
 import { ProjectsAccessService } from './projects-access.service';
 
@@ -24,7 +25,7 @@ export class ProjectSearchService {
           AND title ILIKE '%' || $2 || '%'
         ORDER BY created_at DESC
         LIMIT $3`,
-      [readable, term, limit],
+      [readable, escapeLike(term), limit],
     );
     return r.rows.map((x) => ({
       id: x.id,

@@ -9,6 +9,9 @@ Page({
     readOnly: true,
     /** @type {WorkItem[]} */
     items: [],
+    offset: 0,
+    hasMore: false,
+    loadingMore: false,
     title: '',
     visibilityIndex: 0,
     visibilityLabels: ['普通（其他部门只读）', '内部（仅本部门）'],
@@ -22,24 +25,38 @@ Page({
   },
 
   onShow() {
-    this.load();
+    this.load(true);
   },
 
-  load() {
+  onReachBottom() {
+    this.load(false);
+  },
+
+  load(reset) {
     const { code } = this.data;
     if (!code) return;
-    this.setData({ loading: true, error: '' });
-    Promise.all([api.request(`/work/${code}`), api.request('/departments')])
+    const offset = reset ? 0 : this.data.offset;
+    if (!reset && (!this.data.hasMore || this.data.loadingMore)) return;
+    this.setData(
+      reset ? { loading: true, error: '' } : { loadingMore: true, error: '' },
+    );
+    Promise.all([
+      api.request(`/work/${code}?limit=100&offset=${offset}`),
+      api.request('/departments')
+    ])
       .then(([work, departments]) => {
         const dept = departments.find((d) => d.code === code);
         this.setData({
           deptName: dept ? dept.name : code,
           readOnly: work.readOnly,
-          items: work.items,
-          loading: false
+          items: reset ? work.items : this.data.items.concat(work.items),
+          offset: offset + work.items.length,
+          hasMore: work.items.length === 100,
+          loading: false,
+          loadingMore: false
         });
       })
-      .catch((err) => this.setData({ error: api.errorText(err), loading: false }));
+      .catch((err) => this.setData({ error: api.errorText(err), loading: false, loadingMore: false }));
   },
 
   onTitle(e) {
@@ -67,7 +84,7 @@ Page({
       })
       .then(() => {
         this.setData({ title: '', submitting: false });
-        this.load();
+        this.load(true);
       })
       .catch((err) => this.setData({ error: api.errorText(err), submitting: false }));
   }

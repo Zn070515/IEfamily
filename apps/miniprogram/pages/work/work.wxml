@@ -25,6 +25,7 @@
         </view>
       </view>
     </view>
+    <view wx:if="{{loadingMore}}" class="muted">加载更多…</view>
   </view>
 
   <view class="card" wx:if="{{!readOnly}}">

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
+import { escapeLike } from '../../../platform/sql';
 import type { SessionAccount } from '../../../platform/session-account';
 import { readContext } from '../../membership/access';
 import { MembersService } from '../../social/members/members.service';
@@ -88,7 +89,7 @@ export class SearchService {
         WHERE title ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%'
         ORDER BY created_at DESC
         LIMIT 10`,
-      [term],
+      [escapeLike(term)],
     );
     return r.rows.map((x) => ({
       id: x.id,

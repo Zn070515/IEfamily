@@ -13,7 +13,11 @@ export class DepartmentsService {
     return r.rows;
   }
 
-  async members(actor: SessionAccount, code: string) {
+  async members(
+    actor: SessionAccount,
+    code: string,
+    page: { limit: number; offset: number } = { limit: 100, offset: 0 },
+  ) {
     if (actor.kind === 'observer') {
       throw new ForbiddenException('observers cannot browse the member directory');
     }
@@ -26,8 +30,9 @@ export class DepartmentsService {
          JOIN memberships m ON m.account_id = a.id
         WHERE m.department_code = $1 AND m.status = 'active'
           AND (m.ends_at IS NULL OR m.ends_at > now())
-        ORDER BY a.display_name`,
-      [code],
+        ORDER BY a.display_name
+        LIMIT $2 OFFSET $3`,
+      [code, page.limit, page.offset],
     );
 
     return r.rows.map((x) => ({

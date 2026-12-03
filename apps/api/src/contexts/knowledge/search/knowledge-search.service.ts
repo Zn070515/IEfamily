@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
+import { escapeLike } from '../../../platform/sql';
 import type { SessionAccount } from '../../../platform/session-account';
 import { ProjectsAccessService } from '../../collaboration/projects/projects-access.service';
 import { ProjectSearchService } from '../../collaboration/projects/project-search.service';
@@ -30,6 +31,7 @@ export class KnowledgeSearchService {
 
   async search(actor: SessionAccount, term: string) {
     if (!term) return { assets: [], memories: [], handovers: [] };
+    const like = escapeLike(term);
     const readable = await this.access.readableProjectIds(actor);
 
     const assetRows = readable.length
@@ -43,7 +45,7 @@ export class KnowledgeSearchService {
               GROUP BY a.id, a.title, a.project_id
               ORDER BY max(a.created_at) DESC
               LIMIT 10`,
-            [readable, term],
+            [readable, like],
           )
         ).rows
       : [];
@@ -70,7 +72,7 @@ export class KnowledgeSearchService {
                 )
           ORDER BY m.occurred_at DESC
           LIMIT 10`,
-        [actor.id, term],
+        [actor.id, like],
       )
     ).rows.map((x) => ({ id: x.id, title: x.title, occurredAt: x.occurred_at }));
 

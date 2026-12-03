@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { pool } from '../../../platform/db';
 import { readContext } from '../../membership/access';
+import { escapeLike } from '../../../platform/sql';
 import type { SessionAccount } from '../../../platform/session-account';
 
 @Injectable()
@@ -38,14 +39,15 @@ export class MembersService {
     };
   }
 
-  async search(actor: SessionAccount, q?: string) {
+  async search(
+    actor: SessionAccount,
+    q: string | undefined,
+    page: { limit: number; offset: number } = { limit: 50, offset: 0 },
+  ) {
     await readContext(actor);
     if (actor.kind === 'observer') throw new ForbiddenException('observers cannot browse members');
 
     const term = (q || '').trim();
-    // Default browsing must show the whole roster; a keyword search stays a
-    // shortlist. 500 is a safety cap, not a page size.
-    const limit = term ? 50 : 500;
     const r = await pool.query(
       `SELECT a.id, a.display_name, a.username, a.title, d.name AS department_name,
               c.headline, c.skills, m.status AS membership_status, m.ends_at
@@ -64,8 +66,8 @@ export class MembersService {
                   WHERE skill ILIKE '%' || $1 || '%'
                ))
         ORDER BY d.name, a.display_name
-        LIMIT $2`,
-      [term, limit],
+        LIMIT $2 OFFSET $3`,
+      [escapeLike(term), page.limit, page.offset],
     );
     return r.rows.map((x) => ({
       id: x.id,

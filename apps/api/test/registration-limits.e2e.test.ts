@@ -1,7 +1,10 @@
 import { test, expect, beforeAll } from 'vitest';
 import request from 'supertest';
-import { createApp } from './setup';
-import { resetAndSeed } from './helpers';
+
+// Keep the test deterministic regardless of the production default.
+process.env.REGISTER_PER_HOUR = '5';
+const { createApp } = await import('./setup');
+const { resetAndSeed } = await import('./helpers');
 
 let app: any;
 

@@ -86,7 +86,11 @@ export class ConnectionsService {
     return { id: r.rows[0].id, status: 'invited' };
   }
 
-  async list(actor: SessionAccount, box: 'incoming' | 'outgoing') {
+  async list(
+    actor: SessionAccount,
+    box: 'incoming' | 'outgoing',
+    page: { limit: number; offset: number },
+  ) {
     await readContext(actor);
     const column = box === 'incoming' ? 'to_id' : 'from_id';
     const joinColumn = box === 'incoming' ? 'from_id' : 'to_id';
@@ -99,8 +103,9 @@ export class ConnectionsService {
          LEFT JOIN memberships m ON m.account_id = a.id
          LEFT JOIN departments d ON d.code = m.department_code
         WHERE c.${column} = $1
-        ORDER BY c.created_at DESC`,
-      [actor.id],
+        ORDER BY c.created_at DESC
+        LIMIT $2 OFFSET $3`,
+      [actor.id, page.limit, page.offset],
     );
     return r.rows.map((x) => ({
       id: x.id,

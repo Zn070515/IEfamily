@@ -49,4 +49,5 @@
       bindtap="goMemory"
     >沉淀为共同记忆</button>
   </view>
+  <view wx:if="{{loadingMore}}" class="card muted">加载更多…</view>
 </view>

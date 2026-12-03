@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Current } from '../../membership/auth/current.decorator';
 import { SessionAccount } from '../../../platform/session-account';
+import { pageFrom } from '../../../platform/pagination';
 import { ProjectsService } from './projects.service';
 
 const CreateProjectBody = z.object({
@@ -33,8 +34,8 @@ export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
 
   @Get()
-  list(@Current() actor: SessionAccount) {
-    return this.projects.list(actor);
+  list(@Current() actor: SessionAccount, @Query() query: Record<string, unknown>) {
+    return this.projects.list(actor, pageFrom(query, 50, 100));
   }
 
   @Post()
@@ -43,8 +44,12 @@ export class ProjectsController {
   }
 
   @Get(':id')
-  detail(@Current() actor: SessionAccount, @Param('id') id: string) {
-    return this.projects.detail(actor, id);
+  detail(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.projects.detail(actor, id, pageFrom(query, 200, 500));
   }
 
   @Post(':id/participants')

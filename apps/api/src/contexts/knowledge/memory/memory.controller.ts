@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Current } from '../../membership/auth/current.decorator';
 import type { SessionAccount } from '../../../platform/session-account';
+import { pageFrom } from '../../../platform/pagination';
 import { MemoryService } from './memory.service';
 
 const SummaryBody = z.object({ summary: z.string().trim().min(1).max(2000) });
@@ -26,8 +27,8 @@ export class MemoryController {
   }
 
   @Get('memories')
-  list(@Current() actor: SessionAccount) {
-    return this.memory.list(actor);
+  list(@Current() actor: SessionAccount, @Query() query: Record<string, unknown>) {
+    return this.memory.list(actor, pageFrom(query, 50, 100));
   }
 
   @Get('memories/:id')

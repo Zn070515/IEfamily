@@ -95,14 +95,17 @@ export class MemoryService {
     return this.get(actor, memoryId);
   }
 
-  async list(actor: SessionAccount) {
+  async list(
+    actor: SessionAccount,
+    page: { limit: number; offset: number } = { limit: 50, offset: 0 },
+  ) {
     await readContext(actor);
     const r = await pool.query(
       `SELECT m.id FROM memories m
          JOIN memory_participants me ON me.memory_id = m.id AND me.account_id = $1
         ORDER BY m.occurred_at DESC
-        LIMIT 50`,
-      [actor.id],
+        LIMIT $2 OFFSET $3`,
+      [actor.id, page.limit, page.offset],
     );
     const out = [];
     for (const row of r.rows) out.push(await this.get(actor, row.id));

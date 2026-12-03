@@ -12,24 +12,47 @@ Page({
     modeIndex: 0,
     modeLabels: ['公开（共同体内可读）', '内部（仅参与者）'],
     loading: true,
+    loadingMore: false,
+    offset: 0,
+    hasMore: false,
     creating: false,
     error: ''
   },
 
   onShow() {
-    this.load();
+    this.load(true);
   },
 
   onPullDownRefresh() {
-    this.load(() => wx.stopPullDownRefresh());
+    this.load(true, () => wx.stopPullDownRefresh());
   },
 
-  load(done) {
-    this.setData({ loading: true, error: '' });
+  onReachBottom() {
+    this.load(false);
+  },
+
+  load(reset, done) {
+    const offset = reset ? 0 : this.data.offset;
+    if (!reset && (!this.data.hasMore || this.data.loadingMore)) {
+      if (done) done();
+      return;
+    }
+    this.setData(
+      reset ? { loading: true, error: '' } : { loadingMore: true, error: '' },
+    );
     api
-      .request('/projects')
-      .then((projects) => this.setData({ projects, loading: false }))
-      .catch((err) => this.setData({ error: api.errorText(err), loading: false }))
+      .request(`/projects?limit=50&offset=${offset}`)
+      .then((page) => {
+        const projects = reset ? page : this.data.projects.concat(page);
+        this.setData({
+          projects,
+          offset: offset + page.length,
+          hasMore: page.length === 50,
+          loading: false,
+          loadingMore: false
+        });
+      })
+      .catch((err) => this.setData({ error: api.errorText(err), loading: false, loadingMore: false }))
       .then(() => (done ? done() : null));
   },
 

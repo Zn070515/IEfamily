@@ -14,4 +14,5 @@
     <view class="muted" style="margin-top: 6rpx;">固定引用 {{item.refs.length}} 项</view>
     <view wx:if="{{item.successorDepartmentName}}" class="muted">后继部门：{{item.successorDepartmentName}}</view>
   </view>
+  <view wx:if="{{loadingMore}}" class="card muted">加载更多…</view>
 </view>

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Current } from '../../membership/auth/current.decorator';
 import { SessionAccount } from '../../../platform/session-account';
+import { pageFrom } from '../../../platform/pagination';
 import { ConnectionsService } from './connections.service';
 
 const CardBody = z.object({
@@ -38,8 +39,16 @@ export class ConnectionsController {
   }
 
   @Get('connections')
-  list(@Current() actor: SessionAccount, @Query('box') box?: string) {
-    return this.connections.list(actor, box === 'outgoing' ? 'outgoing' : 'incoming');
+  list(
+    @Current() actor: SessionAccount,
+    @Query('box') box?: string,
+    @Query() query: Record<string, unknown> = {},
+  ) {
+    return this.connections.list(
+      actor,
+      box === 'outgoing' ? 'outgoing' : 'incoming',
+      pageFrom(query, 50, 100),
+    );
   }
 
   @Post('connections')

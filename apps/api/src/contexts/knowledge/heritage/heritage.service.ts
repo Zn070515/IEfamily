@@ -10,6 +10,7 @@ import {
 import { pool, withTx } from '../../../platform/db';
 import { config } from '../../../platform/config';
 import { writeAudit } from '../../../platform/audit';
+import { escapeLike } from '../../../platform/sql';
 import type { SessionAccount } from '../../../platform/session-account';
 import { ProjectsAccessService } from '../../collaboration/projects/projects-access.service';
 import { isActive, latestMembership } from '../../membership/access';
@@ -88,12 +89,16 @@ export class HeritageService {
     return this.getAsset(actor, id);
   }
 
-  async listAssets(actor: SessionAccount, projectId: string) {
+  async listAssets(
+    actor: SessionAccount,
+    projectId: string,
+    page: { limit: number; offset: number } = { limit: 200, offset: 0 },
+  ) {
     await this.access.requireRead(actor, projectId);
     const assets = await pool.query(
       `SELECT id, title, created_by, created_at FROM assets
-        WHERE project_id = $1 ORDER BY created_at`,
-      [projectId],
+        WHERE project_id = $1 ORDER BY created_at LIMIT $2 OFFSET $3`,
+      [projectId, page.limit, page.offset],
     );
     const out = [];
     for (const a of assets.rows) {
@@ -482,18 +487,26 @@ export class HeritageService {
     await this.access.requireRead(actor, projectId);
   }
 
-  async listHandovers(actor: SessionAccount, projectId: string) {
+  async listHandovers(
+    actor: SessionAccount,
+    projectId: string,
+    page: { limit: number; offset: number } = { limit: 50, offset: 0 },
+  ) {
     await this.access.requireRead(actor, projectId);
     const r = await pool.query(
-      'SELECT * FROM handover_packages WHERE project_id = $1 ORDER BY created_at DESC',
-      [projectId],
+      `SELECT * FROM handover_packages WHERE project_id = $1
+        ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [projectId, page.limit, page.offset],
     );
     const out = [];
     for (const row of r.rows) out.push(await this.handoverDetail(row));
     return out;
   }
 
-  async listVisibleHandovers(actor: SessionAccount) {
+  async listVisibleHandovers(
+    actor: SessionAccount,
+    page: { limit: number; offset: number } = { limit: 50, offset: 0 },
+  ) {
     // Project ownership stays in Collaboration; Knowledge only reads its own table.
     const ids = await this.access.readableProjectIds(actor);
     const membership = await latestMembership(actor.id);
@@ -505,8 +518,8 @@ export class HeritageService {
         WHERE project_id = ANY($1::uuid[])
            OR ($2::text IS NOT NULL AND successor_department_code = $2)
         ORDER BY created_at DESC
-        LIMIT 50`,
-      [ids, dept],
+        LIMIT $3 OFFSET $4`,
+      [ids, dept, page.limit, page.offset],
     );
     const out = [];
     for (const row of r.rows) out.push(await this.handoverDetail(row));
@@ -548,7 +561,7 @@ export class HeritageService {
           AND (project_title ILIKE '%' || $3 || '%' OR summary ILIKE '%' || $3 || '%')
         ORDER BY created_at DESC
         LIMIT $4`,
-      [ids, dept, term, limit],
+      [ids, dept, escapeLike(term), limit],
     );
     return r.rows.map((x) => ({
       id: x.id,

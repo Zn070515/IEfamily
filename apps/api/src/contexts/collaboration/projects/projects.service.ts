@@ -60,7 +60,7 @@ async function dependencyCycle(
 export class ProjectsService {
   constructor(private readonly access: ProjectsAccessService) {}
 
-  async list(actor: SessionAccount) {
+  async list(actor: SessionAccount, page: { limit: number; offset: number }) {
     const { active } = await readContext(actor);
     const r = await pool.query(
       `SELECT p.id, p.title, p.mode, p.status, p.created_at,
@@ -74,8 +74,9 @@ export class ProjectsService {
                 SELECT 1 FROM project_participants pp
                  WHERE pp.project_id = p.id AND pp.account_id = $1
               ))
-        ORDER BY p.created_at DESC`,
-      [actor.id, active],
+        ORDER BY p.created_at DESC
+        LIMIT $3 OFFSET $4`,
+      [actor.id, active, page.limit, page.offset],
     );
     return r.rows.map((x) => ({
       id: x.id,
@@ -90,7 +91,11 @@ export class ProjectsService {
     }));
   }
 
-  async detail(actor: SessionAccount, projectId: string) {
+  async detail(
+    actor: SessionAccount,
+    projectId: string,
+    taskPage: { limit: number; offset: number } = { limit: 200, offset: 0 },
+  ) {
     const { active } = await readContext(actor);
     const project = await projectById(projectId);
     if (!project) throw new NotFoundException('project not found');
@@ -109,7 +114,12 @@ export class ProjectsService {
     const tasks = await pool.query(
       `SELECT t.id, t.title, t.status, t.due_date, t.depends_on, t.assignee_id, a.display_name AS assignee_name
          FROM tasks t LEFT JOIN accounts a ON a.id = t.assignee_id
-        WHERE t.project_id = $1 ORDER BY t.created_at`,
+        WHERE t.project_id = $1 ORDER BY t.created_at
+        LIMIT $2 OFFSET $3`,
+      [projectId, taskPage.limit, taskPage.offset],
+    );
+    const taskTotal = await pool.query(
+      'SELECT count(*)::int AS n FROM tasks WHERE project_id = $1',
       [projectId],
     );
 
@@ -136,6 +146,7 @@ export class ProjectsService {
         assigneeId: x.assignee_id,
         assigneeName: x.assignee_name,
       })),
+      taskTotal: taskTotal.rows[0].n,
       canWrite: active && Boolean(role) && project.status === 'active',
       canManage: active && role === 'owner' && project.status === 'active',
       canRetro: active && Boolean(role),

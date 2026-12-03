@@ -6,7 +6,11 @@ import { isActive, latestMembership, readContext } from '../../membership/access
 
 @Injectable()
 export class WorkService {
-  async list(actor: SessionAccount, departmentCode: string) {
+  async list(
+    actor: SessionAccount,
+    departmentCode: string,
+    page: { limit: number; offset: number },
+  ) {
     const { membership, active } = await readContext(actor);
     const canReadInternal = active && membership?.department_code === departmentCode;
     const readOnly = !canReadInternal;
@@ -15,12 +19,19 @@ export class WorkService {
       `SELECT id, department_code, title, visibility, created_by, created_at
          FROM work_items
         WHERE department_code = $1 AND ($2 OR visibility = 'normal')
-        ORDER BY created_at`,
+        ORDER BY created_at
+        LIMIT $3 OFFSET $4`,
+      [departmentCode, canReadInternal, page.limit, page.offset],
+    );
+    const total = await pool.query(
+      `SELECT count(*)::int AS n FROM work_items
+        WHERE department_code = $1 AND ($2 OR visibility = 'normal')`,
       [departmentCode, canReadInternal],
     );
 
     return {
       readOnly,
+      total: total.rows[0].n,
       items: r.rows.map((x) => ({
         id: x.id,
         departmentCode: x.department_code,

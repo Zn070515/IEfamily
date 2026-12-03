@@ -70,3 +70,39 @@ test('retention removes old audit rows, game rooms and pending registrations', a
   ]);
   expect(account.rows[0].n).toBe(0);
 });
+
+test('a pending account with audit history is kept for manual review', async () => {
+  const acc = await pool.query(
+    `INSERT INTO accounts (display_name, username, password_hash, kind, department_code)
+     VALUES ('有历史申请人', 'stale2', 'x', 'member', 'dept-a') RETURNING id`,
+  );
+  await pool.query(
+    `INSERT INTO memberships (account_id, department_code, status, created_at)
+     VALUES ($1, 'dept-a', 'pending', now() - interval '120 days')`,
+    [acc.rows[0].id],
+  );
+  await pool.query(
+    `INSERT INTO audit_log (actor_id, action, target_type, target_id, created_at)
+     VALUES ($1::uuid, 'PASSWORD_CHANGED', 'account', $1::text, now() - interval '100 days')`,
+    [acc.rows[0].id],
+  );
+
+  execFileSync(process.execPath, ['scripts/retention.mjs'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      AUDIT_RETENTION_DAYS: '365',
+      GAME_RETENTION_DAYS: '30',
+      PENDING_RETENTION_DAYS: '90',
+    },
+    stdio: 'pipe',
+  });
+
+  const stillThere = await pool.query(
+    `SELECT a.id, m.status FROM accounts a
+       JOIN memberships m ON m.account_id = a.id
+      WHERE a.username = 'stale2'`,
+  );
+  expect(stillThere.rowCount).toBe(1);
+  expect(stillThere.rows[0].status).toBe('pending');
+});

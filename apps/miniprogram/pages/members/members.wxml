@@ -6,8 +6,8 @@
     </view>
     <view class="muted">按姓名、职务或技能搜索，自愿发起交流</view>
     <view class="row" style="margin-top: 20rpx;">
-      <input class="input" style="flex:1;" value="{{q}}" bindinput="onQuery" bindconfirm="search" placeholder="搜索姓名 / 技能，如 摄影" />
-      <button class="btn" style="margin:0 0 0 12rpx; padding: 14rpx 28rpx;" bindtap="search">搜索</button>
+      <input class="input" style="flex:1;" value="{{q}}" bindinput="onQuery" bindconfirm="onSearch" placeholder="搜索姓名 / 技能，如 摄影" />
+      <button class="btn" style="margin:0 0 0 12rpx; padding: 14rpx 28rpx;" bindtap="onSearch">搜索</button>
     </view>
   </view>
 
@@ -29,4 +29,5 @@
   </view>
 
   <view wx:if="{{!loading && members.length === 0}}" class="card muted">没有匹配的成员</view>
+  <view wx:if="{{loadingMore}}" class="card muted">加载更多…</view>
 </view>

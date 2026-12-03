@@ -31,6 +31,7 @@
 
   <view wx:if="{{loading}}" class="card muted">加载中…</view>
   <view wx:elif="{{projects.length === 0}}" class="card muted">还没有可见的共享项目</view>
+  <view wx:if="{{loadingMore}}" class="card muted">加载更多…</view>
 
   <view class="card" wx:for="{{projects}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
     <view class="row">
