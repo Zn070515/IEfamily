@@ -1,0 +1,105 @@
+import { test, expect, beforeAll } from 'vitest';
+import { GamesService, QUESTION_COUNT } from '../src/games/games.service';
+import { resetAndSeed } from './helpers';
+import { pool } from '../src/db';
+
+const games = new GamesService();
+
+type Actor = { id: string; kind: 'member'; departmentCode: null };
+
+async function actorOf(username: string): Promise<Actor> {
+  const r = await pool.query('SELECT id FROM accounts WHERE username = $1', [username]);
+  return { id: r.rows[0].id, kind: 'member', departmentCode: null };
+}
+
+beforeAll(async () => {
+  await resetAndSeed();
+});
+
+test('full game: create, join, start, answer, majority scoring, finish', async () => {
+  const a1 = await actorOf('a1');
+  const b1 = await actorOf('b1');
+
+  const room = await games.create(a1);
+  expect(room.code).toHaveLength(6);
+
+  const joined = await games.join(b1, room.code);
+  expect(joined.players.map((p) => p.id).sort()).toEqual([a1.id, b1.id].sort());
+
+  const started = await games.start(a1, room.id);
+  expect(started.status).toBe('playing');
+  expect(started.phase).toBe('answering');
+  expect(started.round).toBe(1);
+  expect(started.questionCount).toBe(QUESTION_COUNT);
+  expect(started.question?.options).toHaveLength(4);
+
+  for (let round = 1; round <= QUESTION_COUNT; round += 1) {
+    expect((await games.state(a1, room.id)).phase).toBe('answering');
+
+    const first = await games.answer(a1, room.id, round, 0);
+    expect(first.allAnswered).toBe(false);
+    const second = await games.answer(b1, room.id, round, 0);
+    expect(second.allAnswered).toBe(true);
+
+    const revealed = await games.reveal(null, room.id);
+    if (round < QUESTION_COUNT) {
+      expect(revealed.finished).toBe(false);
+      expect(revealed.result.majority).toEqual([0]);
+      const next = await games.advance(room.id);
+      expect(next?.round).toBe(round + 1);
+    } else {
+      expect(revealed.finished).toBe(true);
+      expect(await games.advance(room.id)).toBeNull();
+    }
+  }
+
+  const finalState = await games.publicState(room.id);
+  expect(finalState.status).toBe('finished');
+  expect(finalState.players.every((p) => p.score === QUESTION_COUNT)).toBe(true);
+});
+
+test('only the host starts and only players answer the current round', async () => {
+  const a1 = await actorOf('a1');
+  const b1 = await actorOf('b1');
+  const a2 = await actorOf('a2');
+
+  const room = await games.create(a1);
+  await games.join(b1, room.code);
+
+  await expect(games.start(b1, room.id)).rejects.toThrow(/host/);
+  await games.start(a1, room.id);
+
+  await expect(games.answer(b1, room.id, 2, 1)).rejects.toThrow(/round/);
+  const dup = await games.answer(a1, room.id, 1, 1);
+  expect(dup.duplicate).toBe(false);
+  const again = await games.answer(a1, room.id, 1, 2);
+  expect(again.duplicate).toBe(true);
+
+  await expect(games.state(a2, room.id)).rejects.toThrow(/player/);
+});
+
+test('concurrent reveal settles exactly once', async () => {
+  const a1 = await actorOf('a1');
+  const b1 = await actorOf('b1');
+
+  const room = await games.create(a1);
+  await games.join(b1, room.code);
+  await games.start(a1, room.id);
+  await games.answer(a1, room.id, 1, 1);
+  await games.answer(b1, room.id, 1, 1);
+
+  const [r1, r2] = await Promise.all([
+    games.reveal(null, room.id),
+    games.reveal(null, room.id),
+  ]);
+  const skipped = [r1.skipped, r2.skipped].filter(Boolean);
+  expect(skipped).toHaveLength(1);
+
+  const state = await games.publicState(room.id);
+  expect(state.players.every((p) => p.score === 1)).toBe(true);
+});
+
+test('pending accounts cannot create rooms', async () => {
+  const a2 = await actorOf('a2');
+  await expect(games.create(a2)).rejects.toThrow(/pending|verified/);
+});

@@ -9,3 +9,5 @@ dist/
 Thumbs.db
 secrets/
 .automator/connections-result.png
+.automator/game-ui-result.png
+.automator/*.out

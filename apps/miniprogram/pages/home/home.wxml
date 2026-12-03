@@ -29,9 +29,9 @@
       <view>传帮带</view>
       <view class="muted">交流邀请与记录 ›</view>
     </view>
-    <view class="item row">
+    <view class="item row" bindtap="goGames">
       <view>共同活动</view>
-      <view class="muted">即将开放</view>
+      <view class="muted">默契挑战 ›</view>
     </view>
     <view class="item row">
       <view>共同记忆</view>

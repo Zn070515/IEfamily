@@ -14,7 +14,9 @@
     "pages/members/members",
     "pages/member/member",
     "pages/card/card",
-    "pages/connections/connections"
+    "pages/connections/connections",
+    "pages/games/games",
+    "pages/game/game"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

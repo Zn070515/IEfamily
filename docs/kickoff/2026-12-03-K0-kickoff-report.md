@@ -306,6 +306,24 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 
 体验版 `0.0.8` 已上传（51.9 KB）。
 
+### E-13 VS-04 默契挑战实时游戏（2026-12-03）
+
+后端：
+
+- 迁移 `006_games.sql`：`game_rooms`、`game_players`、`game_answers`；房间、玩家与答案持久化。
+- WebSocket gateway 挂在 `/ws/game`（同端口升级，Caddy 自动转发），token 通过查询参数校验；支持加入、开始、作答、状态恢复。
+- 玩法：5 轮题库；每轮 20 秒；答案与多数一致得 1 分；结算后 3 秒进入下一轮；结束广播最终得分。
+- 并发修复：结算用 `UPDATE ... WHERE phase='answering'` 原子抢占，避免两人同时作答触发重复结算与重复广播。
+- 测试：12 个文件 37 个用例全部通过，含并发结算唯一性。
+
+验证：
+
+- 双客户端 WebSocket 实测（经 Caddy）：16/16 通过，5 轮、每轮结算、双方得分一致。
+- 小程序 UI 自动化（单客户端）：17/17 通过，创建房间 → 开始 → 逐轮作答 → 最终得分。
+- 脚本通过环境变量传入账号，仓库不含真实姓名；含姓名的截图与日志已 gitignore。
+
+体验版 `0.0.9` 已上传（58.8 KB）。未完成：双真机同时在线、断网重连的真机验证、房间列表/观战。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

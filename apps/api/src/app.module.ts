@@ -17,6 +17,8 @@ import { ProjectsService } from './projects/projects.service';
 import { MembersController } from './members/members.controller';
 import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
+import { GamesController } from './games/games.controller';
+import { GamesService } from './games/games.service';
 
 @Module({
   controllers: [
@@ -30,6 +32,7 @@ import { ConnectionsService } from './connections/connections.service';
     ProjectsController,
     MembersController,
     ConnectionsController,
+    GamesController,
   ],
   providers: [
     AccountsService,
@@ -37,6 +40,7 @@ import { ConnectionsService } from './connections/connections.service';
     WorkspaceService,
     ProjectsService,
     ConnectionsService,
+    GamesService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ZodExceptionFilter },
   ],

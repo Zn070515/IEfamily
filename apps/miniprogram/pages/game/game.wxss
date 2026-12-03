@@ -1,0 +1,9 @@
+.option {
+  margin: 12rpx 0;
+  text-align: left;
+}
+
+.majority {
+  font-weight: 600;
+  color: #1a7f37;
+}

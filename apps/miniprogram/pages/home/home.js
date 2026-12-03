@@ -101,6 +101,10 @@ Page({
     wx.navigateTo({ url: '/pages/connections/connections' });
   },
 
+  goGames() {
+    wx.navigateTo({ url: '/pages/games/games' });
+  },
+
   goRegister() {
     wx.navigateTo({ url: '/pages/register/register' });
   },
