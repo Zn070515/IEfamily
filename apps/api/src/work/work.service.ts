@@ -2,42 +2,13 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { pool } from '../db';
 import { SessionAccount } from '../accounts/accounts.service';
 import { writeAudit } from '../audit';
-
-type MembershipRow = {
-  department_code: string;
-  status: 'pending' | 'active' | 'ended';
-  ends_at: Date | null;
-};
-
-async function latestMembership(accountId: string): Promise<MembershipRow | null> {
-  const r = await pool.query(
-    `SELECT department_code, status, ends_at FROM memberships
-      WHERE account_id = $1 ORDER BY created_at DESC LIMIT 1`,
-    [accountId],
-  );
-  return (r.rows[0] as MembershipRow) || null;
-}
-
-function isActive(m: MembershipRow | null): boolean {
-  if (!m || m.status !== 'active') return false;
-  if (m.ends_at && new Date(m.ends_at).getTime() <= Date.now()) return false;
-  return true;
-}
+import { isActive, latestMembership, readContext } from '../access';
 
 @Injectable()
 export class WorkService {
   async list(actor: SessionAccount, departmentCode: string) {
-    const m = await latestMembership(actor.id);
-    const active = isActive(m);
-
-    if (!m && actor.kind !== 'observer') {
-      throw new ForbiddenException('not a verified member');
-    }
-    if (m && m.status === 'pending' && actor.kind !== 'observer') {
-      throw new ForbiddenException('membership is pending');
-    }
-
-    const canReadInternal = active && m?.department_code === departmentCode;
+    const { membership, active } = await readContext(actor);
+    const canReadInternal = active && membership?.department_code === departmentCode;
     const readOnly = !canReadInternal;
 
     const r = await pool.query(
@@ -66,9 +37,9 @@ export class WorkService {
     departmentCode: string,
     input: { title: string; visibility: 'normal' | 'internal' },
   ) {
-    const m = await latestMembership(actor.id);
-    if (!isActive(m)) throw new ForbiddenException('not an active member');
-    if (m?.department_code !== departmentCode) {
+    const membership = await latestMembership(actor.id);
+    if (!isActive(membership)) throw new ForbiddenException('not an active member');
+    if (membership?.department_code !== departmentCode) {
       throw new ForbiddenException('cross-department write is not allowed');
     }
 

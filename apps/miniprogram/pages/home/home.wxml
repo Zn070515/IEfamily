@@ -9,38 +9,51 @@
     <view class="muted" style="margin-top: 8rpx;">
       {{deptName || '无部门'}} · {{me.username}}
     </view>
-
-    <view wx:if="{{statusText === '待核验'}}" class="muted" style="margin-top: 20rpx;">
+    <view wx:if="{{statusText === '待核验'}}" class="muted" style="margin-top: 16rpx;">
       等待本部门现任成员核验。核验前不能访问成员资源。
     </view>
   </view>
 
-  <view class="card" wx:if="{{canWork}}">
-    <view class="title" style="font-size:30rpx;">部门工作</view>
-    <view class="muted">读写本部门普通与内部工作</view>
-    <button class="btn" bindtap="goWork">进入本部门工作</button>
-  </view>
-
-  <view class="card" wx:if="{{canVerify}}">
-    <view class="title" style="font-size:30rpx;">成员核验</view>
-    <view class="muted">本部门任一现任成员确认即可</view>
-    <button class="btn btn-ghost" bindtap="goVerify">查看待核验成员</button>
-  </view>
-
-  <view class="card" wx:if="{{canBrowse}}">
-    <view class="title" style="font-size:30rpx;">浏览部门</view>
-    <view class="muted">其他部门仅可阅读普通工作</view>
-    <button class="btn btn-ghost" bindtap="goDepts">查看部门列表</button>
-  </view>
-
-  <view class="card" wx:if="{{statusText === '未加入'}}">
-    <view class="title" style="font-size:30rpx;">申请加入</view>
-    <view class="muted">自行注册后由本部门现任成员核验</view>
-    <button class="btn" bindtap="goRegister">填写申请</button>
+  <view class="card">
+    <view class="row">
+      <view class="title" style="font-size: 30rpx;">文化区</view>
+      <view class="badge badge-ended">后续切片</view>
+    </view>
+    <view class="muted">成员连接、传帮带、活动与共同记忆</view>
+    <view class="item row">
+      <view>成员连接</view>
+      <view class="muted">即将开放</view>
+    </view>
+    <view class="item row">
+      <view>传帮带</view>
+      <view class="muted">即将开放</view>
+    </view>
+    <view class="item row">
+      <view>共同活动</view>
+      <view class="muted">即将开放</view>
+    </view>
+    <view class="item row">
+      <view>共同记忆</view>
+      <view class="muted">即将开放</view>
+    </view>
   </view>
 
   <view class="card">
-    <view class="muted">文化区（成员连接、传帮带、空间）将在后续切片开放，当前不展示未实现入口。</view>
+    <view class="title" style="font-size: 30rpx;">工作区</view>
+    <view class="muted">本部门、成员关系与跨部门协作</view>
+
+    <button wx:if="{{canWork}}" class="btn" bindtap="goWorkspace">进入部门工作台</button>
+
+    <button wx:if="{{canVerify}}" class="btn btn-ghost" bindtap="goVerify">成员核验</button>
+
+    <view class="item row" style="margin-top: 8rpx;">
+      <view>共享项目</view>
+      <view class="muted">即将开放</view>
+    </view>
+
+    <button wx:if="{{canBrowse}}" class="btn btn-ghost" bindtap="goDepts">浏览其他部门</button>
+
+    <button wx:if="{{statusText === '未加入'}}" class="btn" bindtap="goRegister">申请加入</button>
   </view>
 
   <button class="btn btn-ghost" bindtap="logout">退出登录</button>

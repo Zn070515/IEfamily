@@ -1,0 +1,15 @@
+.mini {
+  display: inline-block;
+  margin: 0 0 0 8rpx;
+  padding: 4rpx 16rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
+  background: #eef2ff;
+  color: #3730a3;
+  border-radius: 8rpx;
+}
+
+.mini.danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}

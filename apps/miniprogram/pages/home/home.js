@@ -69,6 +69,12 @@ Page({
     wx.navigateTo({ url: '/pages/verify/verify' });
   },
 
+  goWorkspace() {
+    const me = this.data.me;
+    const code = me && me.membership ? me.membership.departmentCode : '';
+    wx.navigateTo({ url: `/pages/workspace/workspace?code=${code}` });
+  },
+
   goWork() {
     const me = this.data.me;
     const code = me && me.membership ? me.membership.departmentCode : '';

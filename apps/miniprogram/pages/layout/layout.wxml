@@ -1,0 +1,39 @@
+<view class="page">
+  <view class="card">
+    <view class="title">编辑布局</view>
+    <view class="muted">{{deptName}} · 调整模块顺序与显示</view>
+  </view>
+
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <view class="card" wx:if="{{!loading}}">
+    <view class="label">已启用模块</view>
+    <view wx:if="{{modules.length === 0}}" class="muted">还没有启用任何模块</view>
+    <view class="item row" wx:for="{{modules}}" wx:key="code">
+      <view>
+        <view>{{item.name}}</view>
+        <view wx:if="{{!item.implemented}}" class="muted">未实现模块，仅占位</view>
+      </view>
+      <view class="row">
+        <button class="mini" data-index="{{index}}" data-dir="-1" bindtap="move">↑</button>
+        <button class="mini" data-index="{{index}}" data-dir="1" bindtap="move">↓</button>
+        <button class="mini danger" data-index="{{index}}" bindtap="remove">移除</button>
+      </view>
+    </view>
+
+    <view class="label" style="margin-top: 28rpx;">可添加模块</view>
+    <view wx:if="{{available.length === 0}}" class="muted">没有更多模块</view>
+    <view class="item row" wx:for="{{available}}" wx:key="code">
+      <view>
+        <view>{{item.name}}</view>
+        <view wx:if="{{!item.implemented}}" class="muted">未实现模块，仅占位</view>
+      </view>
+      <button class="mini" data-code="{{item.code}}" bindtap="add">添加</button>
+    </view>
+
+    <button class="btn" loading="{{saving}}" bindtap="save">保存布局</button>
+    <view class="muted" style="margin-top: 12rpx;">
+      保存后其他同部门成员会看到同样的布局。移除模块不会删除任何业务数据，也不会改变权限。
+    </view>
+  </view>
+</view>

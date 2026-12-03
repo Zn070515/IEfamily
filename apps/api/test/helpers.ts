@@ -4,12 +4,21 @@ import { config } from '../src/config';
 
 export async function resetAndSeed(_app?: unknown) {
   await runMigrations();
-  await pool.query('TRUNCATE audit_log, work_items, memberships, accounts, departments CASCADE');
+  await pool.query(
+    'TRUNCATE audit_log, work_items, department_layouts, modules, memberships, accounts, departments CASCADE',
+  );
   await pool.query(
     `INSERT INTO departments (code, name, board, kind) VALUES
        ('dept-a', '文艺部', '文化活动中心', 'department'),
        ('dept-b', '新采', 'e之蓝工作室', 'department'),
        ('presidium', '主席团', '团委学生组织', 'unit')`,
+  );
+
+  await pool.query(
+    `INSERT INTO modules (code, name, description, implemented, sort_hint) VALUES
+       ('work', '部门工作', '部门普通与内部工作记录', true, 10),
+       ('members', '部门成员', '本部门现任成员名录', true, 20),
+       ('projects', '共享项目', '跨部门协作项目', false, 30)`,
   );
 
   await insertAccount('a1', 'A1', 'dept-a', 'member', 'active');

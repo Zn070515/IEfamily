@@ -5,7 +5,9 @@
     "pages/register/register",
     "pages/verify/verify",
     "pages/work/work",
-    "pages/depts/depts"
+    "pages/depts/depts",
+    "pages/workspace/workspace",
+    "pages/layout/layout"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

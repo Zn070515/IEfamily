@@ -9,6 +9,8 @@ import { WorkController } from './work/work.controller';
 import { WorkService } from './work/work.service';
 import { AdminController } from './admin/admin.controller';
 import { DepartmentsController } from './departments/departments.controller';
+import { WorkspaceController } from './workspace/workspace.controller';
+import { WorkspaceService } from './workspace/workspace.service';
 
 @Module({
   controllers: [
@@ -18,10 +20,12 @@ import { DepartmentsController } from './departments/departments.controller';
     WorkController,
     AdminController,
     DepartmentsController,
+    WorkspaceController,
   ],
   providers: [
     AccountsService,
     WorkService,
+    WorkspaceService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })

@@ -243,6 +243,25 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 - 修复：后台最初挂在 `/admin/`，与 API `/admin/*` 冲突（SPA 吞掉接口请求），已改挂 `/console/`。
 - 截图：`.automator/admin-enddate.png`。
 
+### E-09 M2 分区工作台与部门布局编辑器（2026-12-03）
+
+后端：
+
+- 新增 `modules` 注册表与 `department_layouts`（迁移 `002_workspace.sql`）。
+- `GET /modules`、`GET /departments/:code/layout`、`PUT /departments/:code/layout`（版本号乐观并发，跨部门 403，未知/重复模块 409）。
+- `GET /departments/:code/members`：同部门可见账号，异部门只见姓名。
+- 测试：9 个文件 21 个用例全部通过。
+
+小程序：
+
+- 首页改为方案 C 分区：文化区（成员连接/传帮带/活动/记忆，均标“即将开放”）、工作区（部门工作台、成员核验、共享项目占位、浏览部门）。
+- 部门工作台按布局渲染模块（部门工作、部门成员、未实现模块明确标注）。
+- 布局编辑器：添加/移除/上下移动/保存，保存后同部门其他账号看到相同顺序；移除模块不删除数据、不改变权限。
+
+开发者工具自动化 10/10 通过：默认布局 → 添加“共享项目”并移到首位 → 保存 → 同部门持久化 → 跨部门看到同一布局且不可编辑。截图 `.automator/m2-result.png`。
+
+体验版 `0.0.3` 已上传（28.4 KB）。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

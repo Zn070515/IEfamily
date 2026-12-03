@@ -52,6 +52,28 @@ async function main() {
     );
   }
 
+  const MODULES: [string, string, string, boolean, number][] = [
+    ['work', '部门工作', '部门普通与内部工作记录', true, 10],
+    ['members', '部门成员', '本部门现任成员名录', true, 20],
+    ['projects', '共享项目', '跨部门协作项目', false, 30],
+    ['assets', '资产与传承', '文件版本、历史资产与接续', false, 40],
+    ['schedule', '日程', '部门与项目时间安排', false, 50],
+    ['notice', '公告', '部门公告与通知', false, 60],
+    ['culture', '文化动态', '活动、故事与共同经历', false, 70],
+  ];
+  for (const [code, name, description, implemented, sortHint] of MODULES) {
+    await pool.query(
+      `INSERT INTO modules (code, name, description, implemented, sort_hint)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (code) DO UPDATE
+         SET name = EXCLUDED.name,
+             description = EXCLUDED.description,
+             implemented = EXCLUDED.implemented,
+             sort_hint = EXCLUDED.sort_hint`,
+      [code, name, description, implemented, sortHint],
+    );
+  }
+
   for (const acc of ACCOUNTS) {
     const password =
       acc.username === config.adminUsername ? config.adminPassword : `pass-${acc.username}`;
