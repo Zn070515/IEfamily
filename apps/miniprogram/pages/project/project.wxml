@@ -78,6 +78,57 @@
       </view>
     </view>
 
+    <view class="card">
+      <view class="title" style="font-size: 30rpx;">资产</view>
+      <view wx:if="{{assets.length === 0}}" class="muted" style="margin-top: 10rpx;">还没有资产</view>
+      <view class="item row" wx:for="{{assets}}" wx:key="id" data-id="{{item.id}}" bindtap="openAsset">
+        <view>{{item.title}}</view>
+        <view class="muted">V{{item.versions[0].version}} · {{item.versions.length}} 个版本 ›</view>
+      </view>
+
+      <view wx:if="{{canWrite}}" style="margin-top: 20rpx;">
+        <view class="field">
+          <view class="label">新资产</view>
+          <input class="input" value="{{assetTitle}}" bindinput="onAssetTitle" placeholder="例如：十佳策划" />
+        </view>
+        <view class="field">
+          <view class="label">类型</view>
+          <picker mode="selector" range="{{assetKindLabels}}" value="{{assetKindIndex}}" bindchange="onAssetKind">
+            <view class="input">{{assetKindLabels[assetKindIndex]}}</view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="label">内容</view>
+          <textarea class="input" value="{{assetContent}}" bindinput="onAssetContent" placeholder="文本内容或链接" />
+        </view>
+        <view class="field">
+          <view class="label">说明</view>
+          <input class="input" value="{{assetNote}}" bindinput="onAssetNote" placeholder="版本说明（可选）" />
+        </view>
+        <button class="btn" loading="{{savingAsset}}" bindtap="createAsset">创建资产</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title" style="font-size: 30rpx;">交接包</view>
+      <view wx:if="{{handovers.length === 0}}" class="muted" style="margin-top: 10rpx;">还没有交接包</view>
+      <view class="item" wx:for="{{handovers}}" wx:key="id">
+        <view>{{item.summary}}</view>
+        <view class="muted">固定引用 {{item.refs.length}} 项</view>
+      </view>
+
+      <view wx:if="{{canWrite}}" style="margin-top: 20rpx;">
+        <view class="field">
+          <view class="label">交接说明</view>
+          <textarea class="input" value="{{handoverSummary}}" bindinput="onHandoverSummary" placeholder="给下一届的经验与注意事项" />
+        </view>
+        <button class="btn" loading="{{savingHandover}}" bindtap="createHandover">
+          用当前各资产最新版本创建交接包
+        </button>
+        <view class="muted" style="margin-top: 8rpx;">创建后固定当前版本，后续更新不影响该交接包。</view>
+      </view>
+    </view>
+
     <view class="card" wx:if="{{canWrite}}">
       <button class="btn" bindtap="complete">结束项目</button>
       <view class="muted" style="margin-top: 12rpx;">结束后任务不可再修改，但仍可写复盘。</view>

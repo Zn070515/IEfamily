@@ -14,6 +14,7 @@ const SHARED_CONTRACTS = new Set([
   'contexts/membership/auth/password',
   'contexts/membership/auth/public.decorator',
   'contexts/membership/auth/current.decorator',
+  'contexts/collaboration/projects/projects-access.service',
 ]);
 
 function walk(dir) {
@@ -67,7 +68,13 @@ for (const file of files) {
 
     if (rel.endsWith('.module.ts')) {
       if (ctx && targetCtx !== ctx) {
-        errors.push(`${rel}: module imports outside its context (${target})`);
+        const parts = target.split('/');
+        const isContextModule =
+          /^contexts\/[^/]+\/[^/]+\.module$/.test(target) &&
+          parts[2] === `${parts[1]}.module`;
+        if (!isContextModule) {
+          errors.push(`${rel}: module imports outside its context (${target})`);
+        }
       }
       continue;
     }

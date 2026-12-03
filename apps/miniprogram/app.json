@@ -16,7 +16,10 @@
     "pages/card/card",
     "pages/connections/connections",
     "pages/games/games",
-    "pages/game/game"
+    "pages/game/game",
+    "pages/asset/asset",
+    "pages/handovers/handovers",
+    "pages/handover/handover"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

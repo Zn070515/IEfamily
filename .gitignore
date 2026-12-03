@@ -12,3 +12,4 @@ secrets/
 .automator/game-ui-result.png
 .automator/*.out
 AppSecret
+.automator/heritage-result.png

@@ -1,0 +1,16 @@
+<view class="page">
+  <view class="card">
+    <view class="title">传承交接</view>
+    <view class="muted">交接包固定引用当时的版本，后续修改不会影响已交接内容</view>
+  </view>
+
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:elif="{{items.length === 0}}" class="card muted">还没有可见的交接包</view>
+
+  <view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+    <view class="title" style="font-size: 30rpx;">{{item.projectTitle}}</view>
+    <view class="muted">{{item.summary}}</view>
+    <view class="muted" style="margin-top: 6rpx;">固定引用 {{item.refs.length}} 项</view>
+  </view>
+</view>

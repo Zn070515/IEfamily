@@ -1,0 +1,41 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <block wx:if="{{asset}}">
+    <view class="card">
+      <view class="title">{{asset.title}}</view>
+      <view class="muted">共 {{versions.length}} 个版本 · 固定引用不会随新版本变化</view>
+    </view>
+
+    <view class="card" wx:for="{{versions}}" wx:key="version">
+      <view class="row">
+        <view class="title" style="font-size: 30rpx;">V{{item.version}}</view>
+        <view class="badge {{item.kind === 'link' ? 'badge-readonly' : 'badge-active'}}">
+          {{item.kind === 'link' ? '链接' : '文本'}}
+        </view>
+      </view>
+      <view wx:if="{{item.note}}" class="muted">{{item.note}}</view>
+      <view style="margin-top: 10rpx; word-break: break-all;">{{item.content}}</view>
+    </view>
+
+    <view class="card">
+      <view class="title" style="font-size: 30rpx;">新增版本</view>
+      <view class="field" style="margin-top: 16rpx;">
+        <view class="label">类型</view>
+        <picker mode="selector" range="{{kindLabels}}" value="{{kindIndex}}" bindchange="onKind">
+          <view class="input">{{kindLabels[kindIndex]}}</view>
+        </picker>
+      </view>
+      <view class="field">
+        <view class="label">内容</view>
+        <textarea class="input" value="{{content}}" bindinput="onContent" placeholder="链接或文本内容" />
+      </view>
+      <view class="field">
+        <view class="label">版本说明</view>
+        <input class="input" value="{{note}}" bindinput="onNote" placeholder="例如：补充流程" />
+      </view>
+      <button class="btn" loading="{{saving}}" bindtap="addVersion">保存为下一版</button>
+    </view>
+  </block>
+</view>

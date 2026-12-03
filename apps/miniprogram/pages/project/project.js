@@ -16,6 +16,16 @@ Page({
     tasks: [],
     /** @type {Participant[]} */
     participants: [],
+    assets: [],
+    handovers: [],
+    assetTitle: '',
+    assetKindIndex: 0,
+    assetKindLabels: ['文本', '链接'],
+    assetContent: '',
+    assetNote: '',
+    handoverSummary: '',
+    savingAsset: false,
+    savingHandover: false,
     canWrite: false,
     canManage: false,
     /** @type {string[]} */
@@ -43,13 +53,18 @@ Page({
   load() {
     if (!this.data.id) return;
     this.setData({ loading: true, error: '' });
-    api
-      .request(`/projects/${this.data.id}`)
-      .then((project) => {
+    Promise.all([
+      api.request(`/projects/${this.data.id}`),
+      api.request(`/projects/${this.data.id}/assets`),
+      api.request(`/projects/${this.data.id}/handovers`)
+    ])
+      .then(([project, assets, handovers]) => {
         this.setData({
           project,
           tasks: project.tasks,
           participants: project.participants,
+          assets,
+          handovers,
           canWrite: project.canWrite,
           canManage: project.canManage,
           assigneeOptions: ['未分配', ...project.participants.map((p) => p.displayName)],
@@ -130,6 +145,80 @@ Page({
       .then(() => this.setData({ memberQuery: '', memberResults: [] }))
       .then(() => this.load())
       .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
+  },
+
+  onAssetTitle(e) {
+    this.setData({ assetTitle: e.detail.value });
+  },
+  onAssetKind(e) {
+    this.setData({ assetKindIndex: Number(e.detail.value) });
+  },
+  onAssetContent(e) {
+    this.setData({ assetContent: e.detail.value });
+  },
+  onAssetNote(e) {
+    this.setData({ assetNote: e.detail.value });
+  },
+
+  createAsset() {
+    const { assetTitle, assetKindIndex, assetContent, assetNote } = this.data;
+    if (!assetTitle.trim() || !assetContent.trim()) {
+      this.setData({ error: '请填写资产名称与内容' });
+      return;
+    }
+    this.setData({ savingAsset: true, error: '' });
+    api
+      .request(`/projects/${this.data.id}/assets`, {
+        method: 'POST',
+        data: {
+          title: assetTitle.trim(),
+          kind: assetKindIndex === 1 ? 'link' : 'text',
+          content: assetContent.trim(),
+          note: assetNote.trim()
+        }
+      })
+      .then(() => {
+        this.setData({
+          assetTitle: '',
+          assetContent: '',
+          assetNote: '',
+          savingAsset: false
+        });
+        this.load();
+      })
+      .catch((err) => this.setData({ error: api.errorText(err), savingAsset: false }));
+  },
+
+  openAsset(e) {
+    wx.navigateTo({ url: `/pages/asset/asset?id=${e.currentTarget.dataset.id}` });
+  },
+
+  onHandoverSummary(e) {
+    this.setData({ handoverSummary: e.detail.value });
+  },
+
+  createHandover() {
+    const { assets, handoverSummary } = this.data;
+    if (!handoverSummary.trim()) {
+      this.setData({ error: '请填写交接说明' });
+      return;
+    }
+    if (assets.length === 0) {
+      this.setData({ error: '至少先创建一个资产' });
+      return;
+    }
+    const refs = assets.map((a) => ({ assetId: a.id, version: a.versions[0].version }));
+    this.setData({ savingHandover: true, error: '' });
+    api
+      .request(`/projects/${this.data.id}/handovers`, {
+        method: 'POST',
+        data: { summary: handoverSummary.trim(), refs }
+      })
+      .then(() => {
+        this.setData({ handoverSummary: '', savingHandover: false });
+        this.load();
+      })
+      .catch((err) => this.setData({ error: api.errorText(err), savingHandover: false }));
   },
 
   complete() {

@@ -1,0 +1,25 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <block wx:if="{{item}}">
+    <view class="card">
+      <view class="title">{{item.projectTitle}}</view>
+      <view class="muted">交接说明</view>
+      <view style="margin-top: 8rpx;">{{item.summary}}</view>
+    </view>
+
+    <view class="card" wx:for="{{item.refs}}" wx:key="assetId">
+      <view class="row">
+        <view style="font-weight: 600;">{{item.title}}</view>
+        <view class="badge badge-readonly">固定 V{{item.version}}</view>
+      </view>
+      <view wx:if="{{item.note}}" class="muted">{{item.note}}</view>
+      <view style="margin-top: 8rpx; word-break: break-all;">{{item.content}}</view>
+    </view>
+
+    <view class="muted" style="padding: 0 8rpx;">
+      以上为交接时固定的版本；源资产更新后不会影响这里的内容。
+    </view>
+  </block>
+</view>

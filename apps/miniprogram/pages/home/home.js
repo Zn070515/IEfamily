@@ -101,6 +101,10 @@ Page({
     wx.navigateTo({ url: '/pages/connections/connections' });
   },
 
+  goHandovers() {
+    wx.navigateTo({ url: '/pages/handovers/handovers' });
+  },
+
   goGames() {
     wx.navigateTo({ url: '/pages/games/games' });
   },

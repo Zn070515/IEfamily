@@ -8,6 +8,7 @@ import { SocialContextModule } from './contexts/social/social.module';
 import { CollaborationContextModule } from './contexts/collaboration/collaboration.module';
 import { CompositionContextModule } from './contexts/composition/composition.module';
 import { ExperienceContextModule } from './contexts/experience/experience.module';
+import { KnowledgeContextModule } from './contexts/knowledge/knowledge.module';
 
 /**
  * Application host. It wires contexts and global concerns only; each context
@@ -20,6 +21,7 @@ import { ExperienceContextModule } from './contexts/experience/experience.module
     CollaborationContextModule,
     CompositionContextModule,
     ExperienceContextModule,
+    KnowledgeContextModule,
   ],
   controllers: [AppController],
   providers: [
