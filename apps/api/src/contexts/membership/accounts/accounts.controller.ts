@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { Current } from '../auth/current.decorator';
 import { Public } from '../auth/public.decorator';
@@ -18,8 +18,8 @@ export class AccountsController {
 
   @Public()
   @Post('registrations')
-  async register(@Body() body: unknown) {
-    return this.accounts.register(RegisterBody.parse(body));
+  async register(@Body() body: unknown, @Req() req: any) {
+    return this.accounts.register(RegisterBody.parse(body), String(req.ip || ''));
   }
 
   @Get('departments/:code/pending')

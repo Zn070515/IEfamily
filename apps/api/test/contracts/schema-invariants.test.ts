@@ -42,6 +42,30 @@ test('the database itself allows only one confirmed slot per connection', async 
   ).rejects.toMatchObject({ code: '23514' });
 });
 
+test('duplicate pending invitations and self-invitations are rejected by the database', async () => {
+  const { a1Id, b1Id } = await accounts();
+  await pool.query(
+    `INSERT INTO connections (from_id, to_id, topic, status)
+     VALUES ($1, $2, 'invite once', 'invited')`,
+    [a1Id, b1Id],
+  );
+  await expect(
+    pool.query(
+      `INSERT INTO connections (from_id, to_id, topic, status)
+       VALUES ($1, $2, 'invite twice', 'invited')`,
+      [a1Id, b1Id],
+    ),
+  ).rejects.toMatchObject({ code: '23505' });
+
+  await expect(
+    pool.query(
+      `INSERT INTO connections (from_id, to_id, topic, status)
+       VALUES ($1, $1, 'self', 'invited')`,
+      [a1Id],
+    ),
+  ).rejects.toMatchObject({ code: '23514' });
+});
+
 test('anchor links cannot mix an internal reference with an external url', async () => {
   const { a1Id } = await accounts();
   const anchor = await pool.query(

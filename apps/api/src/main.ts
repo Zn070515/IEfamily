@@ -16,7 +16,19 @@ async function bootstrap() {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   const server = await app.listen(Number(process.env.PORT || 3000), '0.0.0.0');
-  attachGameServer(server, app.get(GamesService));
+  const wss = attachGameServer(server, app.get(GamesService));
+
+  const shutdown = () => {
+    try {
+      (wss as any).dispose?.();
+      for (const client of wss.clients) client.terminate();
+      wss.close();
+    } catch {
+      // best effort during shutdown
+    }
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 bootstrap().catch((e) => {

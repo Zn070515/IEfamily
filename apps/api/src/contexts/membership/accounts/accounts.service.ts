@@ -1,10 +1,13 @@
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { pool, withTx } from '../../../platform/db';
+import { config } from '../../../platform/config';
+import { allowWithin } from '../../../platform/rate-limit';
 import { hashPassword } from '../auth/password';
 import { writeAudit } from '../../../platform/audit';
 import type { SessionAccount } from '../../../platform/session-account';
@@ -21,12 +24,18 @@ async function activeMembership(accountId: string) {
 
 @Injectable()
 export class AccountsService {
-  async register(input: {
-    username: string;
-    displayName: string;
-    departmentCode: string;
-    password: string;
-  }) {
+  async register(
+    input: {
+      username: string;
+      displayName: string;
+      departmentCode: string;
+      password: string;
+    },
+    ip = '',
+  ) {
+    if (!allowWithin(`register:${ip}`, config.registerPerHour, 60 * 60 * 1000)) {
+      throw new HttpException('too many registrations', 429);
+    }
     const dept = await pool.query('SELECT 1 FROM departments WHERE code = $1', [
       input.departmentCode,
     ]);

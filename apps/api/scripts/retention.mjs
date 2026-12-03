@@ -1,0 +1,121 @@
+/**
+ * Data retention for the preview/operations database.
+ *
+ *   AUDIT_RETENTION_DAYS=365 GAME_RETENTION_DAYS=30 PENDING_RETENTION_DAYS=90 \
+ *     node scripts/retention.mjs
+ *
+ * DRY_RUN=1 reports what would be removed without deleting anything.
+ * Game rooms have no cascading foreign keys, so answers and players are
+ * removed explicitly before the room row.
+ */
+import pg from 'pg';
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const dryRun = process.env.DRY_RUN === '1';
+const auditDays = Number(process.env.AUDIT_RETENTION_DAYS || 365);
+const gameDays = Number(process.env.GAME_RETENTION_DAYS || 30);
+const pendingDays = Number(process.env.PENDING_RETENTION_DAYS || 90);
+
+async function cutoff(days) {
+  const r = await pool.query(`SELECT now() - ($1 || ' days')::interval AS at`, [days]);
+  return r.rows[0].at;
+}
+
+async function pruneAudit() {
+  const at = await cutoff(auditDays);
+  if (dryRun) {
+    const r = await pool.query('SELECT count(*)::int AS n FROM audit_log WHERE created_at < $1', [at]);
+    return r.rows[0].n;
+  }
+  const r = await pool.query('DELETE FROM audit_log WHERE created_at < $1', [at]);
+  return r.rowCount;
+}
+
+async function pruneGames() {
+  const at = await cutoff(gameDays);
+  let removed = 0;
+  for (;;) {
+    const rooms = await pool.query(
+      `SELECT id FROM game_rooms
+        WHERE status IN ('finished', 'waiting') AND created_at < $1
+        LIMIT 200`,
+      [at],
+    );
+    if (rooms.rowCount === 0) break;
+    const ids = rooms.rows.map((x) => x.id);
+    if (dryRun) {
+      removed += ids.length;
+      break;
+    }
+    await pool.query('BEGIN');
+    try {
+      await pool.query('DELETE FROM game_answers WHERE room_id = ANY($1::uuid[])', [ids]);
+      await pool.query('DELETE FROM game_players WHERE room_id = ANY($1::uuid[])', [ids]);
+      const r = await pool.query('DELETE FROM game_rooms WHERE id = ANY($1::uuid[])', [ids]);
+      await pool.query('COMMIT');
+      removed += r.rowCount;
+    } catch (e) {
+      await pool.query('ROLLBACK');
+      throw e;
+    }
+  }
+  return removed;
+}
+
+async function prunePending() {
+  const at = await cutoff(pendingDays);
+  const r = await pool.query(
+    `SELECT m.account_id, a.display_name
+       FROM memberships m JOIN accounts a ON a.id = m.account_id
+      WHERE m.status = 'pending' AND m.created_at < $1
+      LIMIT 200`,
+    [at],
+  );
+  if (dryRun) return r.rowCount;
+
+  let removed = 0;
+  for (const row of r.rows) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `DELETE FROM memberships WHERE account_id = $1 AND status = 'pending'`,
+        [row.account_id],
+      );
+      await client.query('DELETE FROM member_cards WHERE account_id = $1', [row.account_id]);
+      await client.query('DELETE FROM account_openids WHERE account_id = $1', [row.account_id]);
+      await client.query('DELETE FROM accounts WHERE id = $1', [row.account_id]);
+      await client.query('COMMIT');
+      removed += 1;
+    } catch {
+      // The account already has business history; keep it and only drop the
+      // pending row so foreign keys stay intact.
+      await client.query('ROLLBACK').catch(() => {});
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `DELETE FROM memberships WHERE account_id = $1 AND status = 'pending'`,
+          [row.account_id],
+        );
+        await client.query('COMMIT');
+        removed += 1;
+      } catch {
+        await client.query('ROLLBACK').catch(() => {});
+      }
+    } finally {
+      client.release();
+    }
+  }
+  return removed;
+}
+
+try {
+  const audit = await pruneAudit();
+  const games = await pruneGames();
+  const pending = await prunePending();
+  console.log(
+    `${dryRun ? 'DRY RUN ' : ''}retention: audit=${audit} games=${games} pending=${pending}`,
+  );
+} finally {
+  await pool.end();
+}

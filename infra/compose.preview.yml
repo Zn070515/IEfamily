@@ -1,7 +1,14 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   db:
     image: docker.m.daocloud.io/library/postgres:18-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: ieh
       POSTGRES_PASSWORD: ${IEH_DB_PASSWORD:?set IEH_DB_PASSWORD}
@@ -17,6 +24,7 @@ services:
   clamav:
     image: docker.m.daocloud.io/clamav/clamav:stable
     restart: unless-stopped
+    logging: *default-logging
     # Signature database needs ~1 GiB RSS; cap it so a runaway scan cannot
     # starve db/api on the 4 GiB preview host.
     mem_limit: 1400m
@@ -32,6 +40,21 @@ services:
   api:
     build: ../apps/api
     restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 768m
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
     environment:
       DATABASE_URL: postgresql://ieh:${IEH_DB_PASSWORD}@db:5432/ieh
       SESSION_SECRET: ${IEH_SESSION_SECRET:?set IEH_SESSION_SECRET}
@@ -48,6 +71,10 @@ services:
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-1}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-30000}
+      REGISTER_PER_HOUR: ${REGISTER_PER_HOUR:-5}
+      NODE_OPTIONS: "--max-old-space-size=512"
       PORT: "3000"
     security_opt:
       - no-new-privileges:true
@@ -64,6 +91,7 @@ services:
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
@@ -75,7 +103,8 @@ services:
     environment:
       IEH_SITE_ADDRESS: ${IEH_SITE_ADDRESS:-xinxu-artflow.com}
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   ieh_pgdata:

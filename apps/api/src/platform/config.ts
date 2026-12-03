@@ -1,6 +1,8 @@
 export const config = {
   databaseUrl:
     process.env.DATABASE_URL || 'postgresql://ieh:ieh@127.0.0.1:5432/ieh',
+  dbPoolMax: Number(process.env.DB_POOL_MAX || 10),
+  dbStatementTimeoutMs: Number(process.env.DB_STATEMENT_TIMEOUT_MS || 30000),
   sessionSecret: process.env.SESSION_SECRET || 'dev-only-session-secret-change-me',
   sessionTtlSeconds: Number(process.env.SESSION_TTL_SECONDS || 60 * 60 * 24 * 7),
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
@@ -22,6 +24,7 @@ export const config = {
   clamavHost: process.env.CLAMAV_HOST || '',
   clamavPort: Number(process.env.CLAMAV_PORT || 3310),
   clamavRequired: process.env.CLAMAV_REQUIRED !== '0',
+  registerPerHour: Number(process.env.REGISTER_PER_HOUR || 5),
 };
 
 /**

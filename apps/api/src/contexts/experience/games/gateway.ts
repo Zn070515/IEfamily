@@ -21,7 +21,7 @@ const WS_MAX_CONNECTIONS = Number(process.env.WS_MAX_CONNECTIONS || 5);
 
 export function attachGameServer(server: any, games: GamesService) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD });
-  attachGameGateway(wss, games);
+  (wss as any).dispose = attachGameGateway(wss, games);
   server.on('upgrade', (req: any, socket: any, head: Buffer) => {
     const url = new URL(req.url || '', 'http://localhost');
     if (url.pathname !== '/ws/game') {
@@ -45,10 +45,24 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
       if (conn.accountId === accountId) ws.close(4401, 'session revoked');
     }
   });
-  wss.on('close', () => unsubscribe());
+
   /** roomId -> generation token + timer. Only the owning generation may fire. */
   const timers = new Map<string, { token: number; timeout: NodeJS.Timeout }>();
   let timerSeq = 0;
+
+  const dispose = () => {
+    unsubscribe();
+    for (const entry of timers.values()) clearTimeout(entry.timeout);
+    timers.clear();
+    for (const ws of conns.keys()) {
+      try {
+        ws.terminate();
+      } catch {
+        // already closed
+      }
+    }
+  };
+  wss.on('close', dispose);
 
   function send(ws: WebSocket, payload: object) {
     if (ws.readyState === 1) ws.send(JSON.stringify(payload));
@@ -286,4 +300,6 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
       else accountConns.set(actor.id, remaining);
     });
   });
+
+  return dispose;
 }

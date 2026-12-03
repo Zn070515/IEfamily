@@ -22,6 +22,7 @@
 | 0016 第四轮跨域一致性 | Accepted（预览） | file 补偿、anchors 授权、schedule 过滤、slot 019 | `read-contract`、补偿/锚点/日程测试 | 通用契约接口 |
 | 0017 审计抽象为门禁 | Accepted（预览） | `test/contracts/*`、CI 两步 | 消费者矩阵、Schema 不变量、状态机、故障注入 | 推荐等未来消费者 |
 | 0018 统一搜索 | Accepted（预览） | `discovery/search`、域内搜索契约 | `search.e2e`、八消费者矩阵 | 分词、语义排序、缓存 |
+| 0019 Batch A 运营韧性 | Accepted（预览） | 迁移 020、pool/迁移锁、健康检查、retention | 注册限流、保留、邀请/时间约束测试 | 负载基线、异地备份 |
 
 ## 本轮（第三轮评审后）补充
 

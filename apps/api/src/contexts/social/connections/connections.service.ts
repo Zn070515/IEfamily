@@ -68,11 +68,18 @@ export class ConnectionsService {
     );
     if (duplicate.rowCount) throw new ConflictException('an invitation is already pending');
 
-    const r = await pool.query(
-      `INSERT INTO connections (from_id, to_id, topic, message)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [actor.id, input.toId, input.topic.trim(), input.message.trim()],
-    );
+    let r;
+    try {
+      r = await pool.query(
+        `INSERT INTO connections (from_id, to_id, topic, message)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [actor.id, input.toId, input.topic.trim(), input.message.trim()],
+      );
+    } catch (e: any) {
+      // The partial unique index is the arbiter for concurrent invitations.
+      if (e?.code === '23505') throw new ConflictException('an invitation is already pending');
+      throw e;
+    }
     await writeAudit(actor.id, 'CONNECTION_INVITED', 'connection', r.rows[0].id, {
       toId: input.toId,
     });
@@ -149,6 +156,9 @@ export class ConnectionsService {
   ) {
     const c = await this.requireParticipantConnection(actor, connectionId);
     if (c.status !== 'accepted') throw new ConflictException('connection is not active');
+    if (startsAt.getTime() <= Date.now()) {
+      throw new ConflictException('slot must be in the future');
+    }
     const r = await pool.query(
       `INSERT INTO connection_slots (connection_id, proposed_by, starts_at, minutes)
        VALUES ($1, $2, $3, $4)

@@ -614,6 +614,16 @@ migrations/  seed/
 - 小程序新增全局搜索页与首页入口；同时修复成员列表只显示前 20 人（`d14f56f`，现完整 44 人）。
 - 验证：34 个测试文件 137 个用例通过；开发者工具 5/5（入口、完整名册 44、搜索命中、结果跳转）；体验版 `0.3.0`（103.2 KB）；API 已部署，演示数据已清理。
 
+### E-36 Batch A 运营韧性（2026-12-03）
+
+- 迁移 `020`：8 组热路径索引、重复邀请清理 + 部分唯一索引、自邀请 CHECK；服务层把唯一冲突映射为 409。
+- 数据库：Pool 增加连接/空闲/语句超时，idle error 监听防止 Postgres 重启打崩进程；迁移前取 advisory lock；`/healthz` 真实查库。
+- 容器：API `mem_limit 768m` + Node heap 512、healthcheck、30s 停止宽限，Caddy 等待 API 健康；日志驱动显式 20m×5；Dockerfile 改 `npm ci` 并新增 `.dockerignore`。
+- WebSocket：SIGTERM/SIGINT 清理计时器并终止连接，避免排空超时。
+- 保留与清理：新增 `scripts/retention.mjs`（审计 365 天 / 房间 30 天 / 待核验 90 天，`DRY_RUN` 支持）；服务器 cron 增加 04:30 保留与周日 04:45 上传校验/清理。
+- 输入防护：公开注册按 IP 5 次/小时（429）；时间提议必须晚于当前时间。
+- 验证：36 个测试文件 141 个用例通过；边界 83 文件 / 20 迁移；预览迁移 020 已应用、容器 healthy、healthz `{ok,db:true}`、保留 dry-run 与上传校验 0 问题、cron 三条已安装。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

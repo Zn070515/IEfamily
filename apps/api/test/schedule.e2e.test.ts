@@ -81,6 +81,16 @@ test('participants can propose and confirm one slot; others are declined', async
   expect(denied.status).toBe(403);
 });
 
+test('a slot in the past is rejected', async () => {
+  const { id, a1 } = await acceptedConnection();
+  const past = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const rejected = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ startsAt: past, minutes: 30 });
+  expect(rejected.status).toBe(409);
+});
+
 test('the proposer cannot confirm their own slot', async () => {
   const { id, a1 } = await acceptedConnection();
   const starts = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
