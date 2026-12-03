@@ -18,12 +18,14 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@swc/core": "^1.16.22",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.11.0",
     "@types/supertest": "^6.0.2",
     "supertest": "^7.0.0",
     "typescript": "^5.7.0",
+    "unplugin-swc": "^2.0.0",
     "vitest": "^3.0.0"
   }
 }
