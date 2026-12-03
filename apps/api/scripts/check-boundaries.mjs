@@ -19,6 +19,7 @@ const SHARED_CONTRACTS = new Set([
   'contexts/social/connections/connections.service',
   'contexts/experience/games/games.service',
   'contexts/knowledge/heritage/heritage.service',
+  'contexts/knowledge/memory/memory.service',
 ]);
 
 function walk(dir) {
@@ -107,9 +108,10 @@ for (const file of files) {
 const OWNERSHIP = {
   membership: ['accounts', 'memberships', 'account_openids', 'departments'],
   social: ['connections', 'member_cards', 'connection_slots'],
-  collaboration: ['projects', 'project_participants', 'tasks', 'work_items', 'anchors', 'anchor_links'],
+  collaboration: ['projects', 'project_participants', 'tasks', 'work_items'],
   composition: ['department_layouts', 'modules'],
   experience: ['game_rooms', 'game_players', 'game_answers'],
+  discovery: ['anchors', 'anchor_links'],
   knowledge: [
     'assets',
     'asset_versions',

@@ -9,6 +9,7 @@
     "seed": "node dist/seed/seed.js",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
+    "rotate:password": "node scripts/rotate-initial-password.mjs",
     "uploads:verify": "node scripts/uploads-maintenance.mjs --verify",
     "uploads:prune": "node scripts/uploads-maintenance.mjs --prune"
   },

@@ -101,6 +101,74 @@ test('the proposer cannot confirm their own slot', async () => {
   expect(list.body.find((s: any) => s.id === slot.body.id).mine).toBe(true);
 });
 
+test('a second confirmation cannot create a second confirmed time', async () => {
+  const { id, a1, b1 } = await acceptedConnection();
+  const first = new Date(Date.now() + 96 * 3600 * 1000).toISOString();
+  const second = new Date(Date.now() + 120 * 3600 * 1000).toISOString();
+
+  const s1 = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ startsAt: first, minutes: 30 });
+  const s2 = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({ startsAt: second, minutes: 30 });
+  expect(s1.status).toBe(201);
+  expect(s2.status).toBe(201);
+
+  const confirmed = await request(app)
+    .post(`/connections/${id}/slots/${s1.body.id}/confirm`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(confirmed.status).toBe(201);
+
+  const revive = await request(app)
+    .post(`/connections/${id}/slots/${s2.body.id}/confirm`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(revive.status).toBe(409);
+
+  const list = await request(app)
+    .get(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(list.body.filter((x: any) => x.status === 'confirmed')).toHaveLength(1);
+  expect(list.body.find((x: any) => x.id === s2.body.id).status).toBe('declined');
+});
+
+test('ended participants stop seeing internal project tasks in the agenda', async () => {
+  const a1 = await login('a1');
+  const b1 = await login('b1');
+  const b1Id = (await pool.query("SELECT id FROM accounts WHERE username = 'b1'")).rows[0].id;
+
+  const project = await request(app)
+    .post('/projects')
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '离任后的内部项目', description: '', mode: 'internal' });
+  await request(app)
+    .post(`/projects/${project.body.id}/participants`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ accountId: b1Id });
+  const due = new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const task = await request(app)
+    .post(`/projects/${project.body.id}/tasks`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '内部收尾材料', assigneeId: b1Id, dueDate: due });
+  expect(task.status).toBe(201);
+
+  const before = await request(app).get('/schedule/me').set('authorization', `Bearer ${b1}`);
+  expect(before.body.some((x: any) => x.title === '内部收尾材料')).toBe(true);
+
+  await pool.query(
+    `UPDATE memberships SET status = 'ended', ended_at = now()
+      WHERE account_id = $1`,
+    [b1Id],
+  );
+
+  const after = await request(app).get('/schedule/me').set('authorization', `Bearer ${b1}`);
+  expect(after.status).toBe(200);
+  expect(after.body.some((x: any) => x.title === '内部收尾材料')).toBe(false);
+  expect(JSON.stringify(after.body)).not.toContain('离任后的内部项目');
+});
+
 test('my schedule aggregates confirmed connections and assigned tasks', async () => {
   const a1 = await login('a1');
 

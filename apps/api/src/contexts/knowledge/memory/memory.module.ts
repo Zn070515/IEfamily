@@ -8,5 +8,6 @@ import { MemoryService } from './memory.service';
   imports: [SocialContextModule, ExperienceContextModule],
   controllers: [MemoryController],
   providers: [MemoryService],
+  exports: [MemoryService],
 })
 export class MemoryModule {}

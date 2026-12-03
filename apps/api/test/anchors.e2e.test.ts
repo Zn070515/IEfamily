@@ -51,14 +51,35 @@ test('anchors group cross-context links without granting access', async () => {
   const list = await request(app).get('/anchors').set('authorization', `Bearer ${b1}`);
   expect(list.status).toBe(200);
   const row = list.body.find((x: any) => x.id === anchor.body.id);
-  expect(row.linkCount).toBe(2);
+  expect(row.linkCount).toBe(1);
 
-  // Reading the anchor does not bypass project authorization.
+  // Links inherit the target's authorization: no id, title or count leaks.
   const detail = await request(app)
     .get(`/anchors/${anchor.body.id}`)
     .set('authorization', `Bearer ${b1}`);
   expect(detail.status).toBe(200);
-  expect(detail.body.links.map((x: any) => x.kind).sort()).toEqual(['external', 'project']);
+  expect(detail.body.links.map((x: any) => x.kind)).toEqual(['external']);
+  expect(JSON.stringify(detail.body)).not.toContain(project.body.id);
+
+  const creatorView = await request(app)
+    .get(`/anchors/${anchor.body.id}`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(creatorView.body.links.map((x: any) => x.kind).sort()).toEqual([
+    'external',
+    'project',
+  ]);
+
+  const crossLink = await request(app)
+    .post(`/anchors/${anchor.body.id}/links`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({ kind: 'project', refId: project.body.id, label: '越权关联' });
+  expect(crossLink.status).toBe(403);
+
+  const ghost = await request(app)
+    .post(`/anchors/${anchor.body.id}/links`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ kind: 'asset', refId: '00000000-0000-4000-8000-000000000000', label: '不存在' });
+  expect(ghost.status).toBe(404);
 
   const projectRead = await request(app)
     .get(`/projects/${project.body.id}`)

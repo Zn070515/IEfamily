@@ -201,7 +201,7 @@ test('message floods are closed with a rate-limit code', async () => {
   expect(code).toBe(4429);
 });
 
-test('an open connection is revoked after a password change', async () => {
+test('a password change closes an open connection without waiting for a command', async () => {
   const b1 = await login('b1');
   const conn = connect(b1);
   await conn.opened;
@@ -213,6 +213,6 @@ test('an open connection is revoked after a password change', async () => {
     .send({ currentPassword: 'pass-b1', newPassword: 'new-pass-b1' });
   expect(changed.status).toBe(201);
 
-  conn.send({ type: 'state' });
-  expect(await conn.closed).toBe(4401);
+  const code = await Promise.race([conn.closed, sleep(2000).then(() => -1)]);
+  expect(code).toBe(4401);
 });

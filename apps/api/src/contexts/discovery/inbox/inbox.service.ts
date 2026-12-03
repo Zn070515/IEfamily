@@ -48,7 +48,7 @@ export class InboxService {
       this.connections.pendingInvitations(actor.id),
       this.connections.pendingProposals(actor.id),
       active ? this.heritage.incomingHandovers(actor.id) : Promise.resolve([]),
-      active ? this.tasks.dueSoon(actor.id) : Promise.resolve([]),
+      active ? this.tasks.dueSoon(actor) : Promise.resolve([]),
     ]);
 
     const today = dateOnly(new Date());

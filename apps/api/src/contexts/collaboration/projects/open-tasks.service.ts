@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
+import type { SessionAccount } from '../../../platform/session-account';
+import { ProjectsAccessService } from './projects-access.service';
 
 export type OpenTask = {
   id: string;
@@ -16,17 +18,23 @@ export type OpenTask = {
  */
 @Injectable()
 export class OpenTasksService {
-  async dueSoon(accountId: string, days = 7): Promise<OpenTask[]> {
+  constructor(private readonly access: ProjectsAccessService) {}
+
+  async dueSoon(actor: SessionAccount, days = 7): Promise<OpenTask[]> {
+    // Inherit the project's read rules instead of trusting assignee_id alone.
+    const readable = await this.access.readableProjectIds(actor);
+    if (readable.length === 0) return [];
     const r = await pool.query(
       `SELECT t.id, t.title, t.status, t.due_date, p.id AS project_id, p.title AS project_title
          FROM tasks t JOIN projects p ON p.id = t.project_id
         WHERE t.assignee_id = $1
           AND t.status <> 'done'
           AND t.due_date IS NOT NULL
-          AND t.due_date <= current_date + $2::int
+          AND t.due_date <= current_date + $3::int
+          AND t.project_id = ANY($2::uuid[])
         ORDER BY t.due_date
         LIMIT 50`,
-      [accountId, days],
+      [actor.id, readable, days],
     );
     return r.rows.map((x) => ({
       id: x.id,

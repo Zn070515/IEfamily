@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from './password';
 import { signSession } from './session.service';
 import { writeAudit } from '../../../platform/audit';
 import { exchangeCode } from './wechat.client';
+import { emitSessionRevoked } from '../../../platform/session-events';
 import type { SessionAccount } from '../../../platform/session-account';
 
 const LoginBody = z.object({
@@ -152,6 +153,7 @@ export class AuthService {
       [account.id, hashPassword(parsed.newPassword)],
     );
     await writeAudit(account.id, 'PASSWORD_CHANGED', 'account', account.id);
+    emitSessionRevoked(account.id);
     const token = await signSession({
       sub: account.id,
       kind: updated.rows[0].kind,

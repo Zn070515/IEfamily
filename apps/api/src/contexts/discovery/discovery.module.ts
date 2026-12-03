@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { InboxModule } from './inbox/inbox.module';
+import { AnchorsModule } from './anchors/anchors.module';
 
-/** Discovery context: read-only aggregation over other contexts (inbox, later search). */
+/** Discovery context: cross-context aggregation (inbox, anchors, later search). */
 @Module({
-  imports: [InboxModule],
+  imports: [InboxModule, AnchorsModule],
 })
 export class DiscoveryContextModule {}

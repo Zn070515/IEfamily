@@ -132,6 +132,64 @@ test('unsupported file types and oversized names are rejected', async () => {
   expect(noTitle.status).toBe(400);
 });
 
+test('successor departments can download exactly the fixed versions in a handover', async () => {
+  const a1 = await login('a1');
+  const b1 = await login('b1');
+  const projectId = await createProject(a1, 'internal');
+
+  const asset = await request(app)
+    .post(`/projects/${projectId}/assets/file`)
+    .set('authorization', `Bearer ${a1}`)
+    .field('title', '交接源文件')
+    .attach('file', Buffer.from('handover v1'), {
+      filename: 'handover.txt',
+      contentType: 'text/plain',
+    });
+  const assetId = asset.body.id;
+  const v1 = asset.body.versions[0];
+
+  const handover = await request(app)
+    .post(`/projects/${projectId}/handovers`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({
+      summary: '交给下一届',
+      refs: [{ assetId, version: 1 }],
+      successorDepartmentCode: 'dept-b',
+    });
+  expect(handover.status).toBe(201);
+
+  const allowed = await request(app)
+    .get(`/files/${v1.fileId}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(allowed.status).toBe(200);
+  expect(allowed.text).toBe('handover v1');
+
+  const v2 = await request(app)
+    .post(`/assets/${assetId}/versions/file`)
+    .set('authorization', `Bearer ${a1}`)
+    .attach('file', Buffer.from('never handed over'), {
+      filename: 'v2.txt',
+      contentType: 'text/plain',
+    });
+  const denied = await request(app)
+    .get(`/files/${v2.body.versions[0].fileId}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(denied.status).toBe(403);
+
+  await pool.query(
+    `UPDATE memberships SET status = 'ended', ended_at = now()
+      WHERE account_id = (SELECT id FROM accounts WHERE username = 'b1')`,
+  );
+  const afterEnd = await request(app)
+    .get(`/files/${v1.fileId}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(afterEnd.status).toBe(403);
+  await pool.query(
+    `UPDATE memberships SET status = 'active', ended_at = NULL
+      WHERE account_id = (SELECT id FROM accounts WHERE username = 'b1')`,
+  );
+});
+
 test('file versions are immutable and fixed handover refs keep their own file', async () => {
   const a1 = await login('a1');
   const b1 = await login('b1');

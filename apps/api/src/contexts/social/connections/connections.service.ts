@@ -201,7 +201,7 @@ export class ConnectionsService {
         throw new ConflictException('connection is not active');
       }
       const slot = await c.query(
-        'SELECT id, proposed_by FROM connection_slots WHERE id = $1 AND connection_id = $2',
+        'SELECT id, proposed_by, status FROM connection_slots WHERE id = $1 AND connection_id = $2',
         [slotId, connectionId],
       );
       if (slot.rowCount === 0) throw new NotFoundException('slot not found');
@@ -210,8 +210,23 @@ export class ConnectionsService {
       if (slot.rows[0].proposed_by === actor.id) {
         throw new ForbiddenException('the proposer cannot confirm their own slot');
       }
+      // Declined times cannot be revived, and one connection has one time.
+      if (slot.rows[0].status !== 'proposed') {
+        throw new ConflictException('slot is not open for confirmation');
+      }
+      const already = await c.query(
+        `SELECT 1 FROM connection_slots WHERE connection_id = $1 AND status = 'confirmed'`,
+        [connectionId],
+      );
+      if ((already.rowCount ?? 0) > 0) {
+        throw new ConflictException('a time is already confirmed; propose a reschedule');
+      }
 
-      await c.query('UPDATE connection_slots SET status = $2 WHERE id = $1', [slotId, 'confirmed']);
+      const updated = await c.query(
+        `UPDATE connection_slots SET status = 'confirmed' WHERE id = $1 AND status = 'proposed'`,
+        [slotId],
+      );
+      if (updated.rowCount === 0) throw new ConflictException('slot changed concurrently');
       await c.query(
         `UPDATE connection_slots SET status = 'declined'
           WHERE connection_id = $1 AND id <> $2 AND status = 'proposed'`,

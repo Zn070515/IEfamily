@@ -5,6 +5,6 @@ import { MemoryModule } from './memory/memory.module';
 /** Knowledge context: asset versions, heritage, handover and memory. */
 @Module({
   imports: [HeritageModule, MemoryModule],
-  exports: [HeritageModule],
+  exports: [HeritageModule, MemoryModule],
 })
 export class KnowledgeContextModule {}

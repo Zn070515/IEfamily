@@ -32,6 +32,8 @@ cd apps/admin && npm install && npm run build
 - 上传防线：10 MB/文件、扩展名白名单 + 文件头校验、项目 512 MB 与账号 24h 256 MB/200 次配额、磁盘剩余空间下限、原子写入、0600、ClamAV 扫描（预览已启用，失败即拒绝）。
 - 备份：`infra/backup.sh` 生成数据库 dump 与 uploads 包（含 sha256，保留 14 天）。预览服务器已装 cron：每日 04:15 执行。
 - 巡检：`docker exec ieh-preview-api-1 node scripts/uploads-maintenance.mjs --verify`（完整性）；`--prune`（清理 24h 以上无引用文件）。
+- 恢复演练：把最新 `db-*.dump` 恢复到临时库并比对行数；`sha256sum -c checksums-*.txt` 校验备份。2026-12-03 预览演练通过。
+- 历史初始密码轮换：`cd apps/api && DRY_RUN=1 ROTATE_OLD_PASSWORD=... ROTATE_NEW_PASSWORD=... npm run rotate:password`，去掉 `DRY_RUN` 才会执行；会递增 `token_version` 吊销现有会话。
 
 ## 文档
 

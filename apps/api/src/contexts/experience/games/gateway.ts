@@ -2,6 +2,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { verifySession } from '../../membership/auth/session.service';
 import { pool } from '../../../platform/db';
 import { allowWithin } from '../../../platform/rate-limit';
+import { onSessionRevoked } from '../../../platform/session-events';
 import { ANSWER_MS, GamesService } from './games.service';
 
 type Conn = {
@@ -36,6 +37,15 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
   const conns = new Map<WebSocket, Conn>();
   /** accountId -> open sockets, so one account cannot exhaust the process. */
   const accountConns = new Map<string, number>();
+
+  // Password changes revoke sessions; close matching sockets immediately so a
+  // silent connection cannot keep receiving room broadcasts.
+  const unsubscribe = onSessionRevoked((accountId) => {
+    for (const [ws, conn] of conns) {
+      if (conn.accountId === accountId) ws.close(4401, 'session revoked');
+    }
+  });
+  wss.on('close', () => unsubscribe());
   /** roomId -> generation token + timer. Only the owning generation may fire. */
   const timers = new Map<string, { token: number; timeout: NodeJS.Timeout }>();
   let timerSeq = 0;

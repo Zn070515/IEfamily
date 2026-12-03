@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Injectable,
   NotFoundException,
@@ -201,6 +202,24 @@ export class HeritageService {
     }
   }
 
+  /**
+   * The filesystem cannot join a database transaction, so compensation must
+   * ask the database whether the row exists before deleting. A failed commit,
+   * an uncertain commit or a post-commit error must never remove referenced
+   * bytes; a true orphan is left for the maintenance prune when the database
+   * is unreachable.
+   */
+  private async removeIfUnreferenced(key: string) {
+    try {
+      const r = await pool.query('SELECT 1 FROM asset_files WHERE storage_key = $1 LIMIT 1', [
+        key,
+      ]);
+      if (r.rowCount === 0) await removeUpload(key);
+    } catch {
+      // Keep the file when the DB cannot confirm it is unreferenced.
+    }
+  }
+
   async createFileAsset(
     actor: SessionAccount,
     projectId: string,
@@ -232,16 +251,20 @@ export class HeritageService {
            VALUES ($1, 1, $2, $3, $4, $5, $6, $7) RETURNING id`,
           [id, name, mime, upload.size, stored.key, stored.sha256, actor.id],
         );
-        return { assetId: id, fileId: f.rows[0].id as string };
+        const fileId = f.rows[0].id as string;
+        await writeAudit(
+          actor.id,
+          'FILE_UPLOADED',
+          'asset',
+          id,
+          { fileId, bytes: upload.size, mime },
+          c,
+        );
+        return { assetId: id, fileId };
       });
-      await writeAudit(actor.id, 'FILE_UPLOADED', 'asset', created.assetId, {
-        fileId: created.fileId,
-        bytes: upload.size,
-        mime,
-      });
-      return this.getAsset(actor, created.assetId);
+      return await this.getAsset(actor, created.assetId);
     } catch (e) {
-      await removeUpload(stored.key);
+      await this.removeIfUnreferenced(stored.key);
       throw e;
     }
   }
@@ -287,17 +310,20 @@ export class HeritageService {
             actor.id,
           ],
         );
-        return { fileId: f.rows[0].id as string, version };
+        const fileId = f.rows[0].id as string;
+        await writeAudit(
+          actor.id,
+          'FILE_UPLOADED',
+          'asset',
+          assetId,
+          { fileId, version, bytes: upload.size, mime },
+          c,
+        );
+        return { fileId, version };
       });
-      await writeAudit(actor.id, 'FILE_UPLOADED', 'asset', assetId, {
-        fileId: created.fileId,
-        version: created.version,
-        bytes: upload.size,
-        mime,
-      });
-      return this.getAsset(actor, assetId);
+      return await this.getAsset(actor, assetId);
     } catch (e) {
-      await removeUpload(stored.key);
+      await this.removeIfUnreferenced(stored.key);
       throw e;
     }
   }
@@ -308,14 +334,22 @@ export class HeritageService {
       throw new HttpException('too many downloads', 429);
     }
     const r = await pool.query(
-      `SELECT f.id, f.original_name, f.mime, f.bytes, f.storage_key, a.project_id
+      `SELECT f.id, f.original_name, f.mime, f.bytes, f.storage_key,
+              f.asset_id, f.version, a.project_id
          FROM asset_files f JOIN assets a ON a.id = f.asset_id
         WHERE f.id = $1`,
       [fileId],
     );
     if (r.rowCount === 0) throw new NotFoundException('file not found');
     const row = r.rows[0];
-    await this.access.requireRead(actor, row.project_id);
+    try {
+      await this.access.requireRead(actor, row.project_id);
+    } catch (e) {
+      if (!(e instanceof ForbiddenException)) throw e;
+      // Handover recipients may open the fixed versions named in the package,
+      // not the whole source project.
+      if (!(await this.successorMayRead(actor, row.asset_id, row.version))) throw e;
+    }
     if (!(await existsOnDisk(row.storage_key))) {
       throw new NotFoundException('file content is missing');
     }
@@ -327,6 +361,27 @@ export class HeritageService {
       bytes: row.bytes,
       storageKey: row.storage_key,
     };
+  }
+
+  private async successorMayRead(
+    actor: SessionAccount,
+    assetId: string,
+    version: number,
+  ): Promise<boolean> {
+    const membership = await latestMembership(actor.id);
+    if (!isActive(membership) || !membership?.department_code) return false;
+    const r = await pool.query(
+      `SELECT 1 FROM handover_packages h
+        WHERE h.successor_department_code = $1
+          AND EXISTS (
+            SELECT 1 FROM jsonb_array_elements(h.refs) ref
+             WHERE (ref->>'assetId')::uuid = $2
+               AND (ref->>'version')::int = $3
+          )
+        LIMIT 1`,
+      [membership.department_code, assetId, version],
+    );
+    return (r.rowCount ?? 0) > 0;
   }
 
   private async resolveRefs(refs: RefInput[]) {
