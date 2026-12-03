@@ -77,7 +77,7 @@ async function loginUi(mp, username) {
   const inputs = await page.$$('input');
   await inputs[0].input(username);
   await inputs[1].input(PW);
-  await tapButton(page, '登录');
+  await tapButton(page, '密码登录');
   await sleep(1600);
   return mp.currentPage();
 }
