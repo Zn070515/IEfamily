@@ -79,6 +79,12 @@ test('assets have versions and fixed handover references do not drift', async ()
   const visible = await request(app).get('/handovers').set('authorization', `Bearer ${b1}`);
   expect(visible.status).toBe(200);
   expect(visible.body.some((h: any) => h.id === handover.body.id)).toBe(true);
+
+  await pool.query('UPDATE projects SET title = $2 WHERE id = $1', [projectId, '改名后的项目']);
+  const snapshot = await request(app)
+    .get(`/handovers/${handover.body.id}`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(snapshot.body.projectTitle).toBe('heritage-public');
 });
 
 test('handover can be created after the project is completed', async () => {

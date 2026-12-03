@@ -80,17 +80,6 @@ export class ProjectsAccessService {
     return r.rows.map((x: any) => x.id);
   }
 
-  /** Read contract: titles for the given project ids. */
-  async projectTitles(ids: string[]): Promise<Record<string, string>> {
-    if (ids.length === 0) return {};
-    const r = await pool.query('SELECT id, title FROM projects WHERE id = ANY($1::uuid[])', [
-      ids,
-    ]);
-    const map: Record<string, string> = {};
-    for (const row of r.rows) map[row.id] = row.title;
-    return map;
-  }
-
   /**
    * Transaction contract for cross-context writes that touch project-owned
    * state: share-lock the project row and verify it is still active.

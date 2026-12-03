@@ -133,7 +133,7 @@ export class HeritageService {
     input: { summary: string; refs: RefInput[] },
   ) {
     // Handover is the post-completion step, so project status is not required.
-    await this.access.requireActiveParticipant(actor, projectId);
+    const { project } = await this.access.requireActiveParticipant(actor, projectId);
 
     for (const ref of input.refs) {
       const r = await pool.query(
@@ -147,9 +147,9 @@ export class HeritageService {
     }
 
     const r = await pool.query(
-      `INSERT INTO handover_packages (project_id, summary, refs, created_by)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [projectId, input.summary.trim(), JSON.stringify(input.refs), actor.id],
+      `INSERT INTO handover_packages (project_id, project_title, summary, refs, created_by)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [projectId, project.title, input.summary.trim(), JSON.stringify(input.refs), actor.id],
     );
     return this.getHandover(actor, r.rows[0].id);
   }
@@ -168,15 +168,13 @@ export class HeritageService {
   }
 
   async listHandovers(actor: SessionAccount, projectId: string) {
-    const { project } = await this.access.requireRead(actor, projectId);
+    await this.access.requireRead(actor, projectId);
     const r = await pool.query(
       'SELECT * FROM handover_packages WHERE project_id = $1 ORDER BY created_at DESC',
       [projectId],
     );
     const out = [];
-    for (const row of r.rows) {
-      out.push(await this.handoverDetail({ ...row, project_title: project.title }));
-    }
+    for (const row of r.rows) out.push(await this.handoverDetail(row));
     return out;
   }
 
@@ -192,18 +190,15 @@ export class HeritageService {
         LIMIT 50`,
       [ids],
     );
-    const titles = await this.access.projectTitles(ids);
     const out = [];
-    for (const row of r.rows) {
-      out.push(await this.handoverDetail({ ...row, project_title: titles[row.project_id] }));
-    }
+    for (const row of r.rows) out.push(await this.handoverDetail(row));
     return out;
   }
 
   async getHandover(actor: SessionAccount, id: string) {
     const r = await pool.query('SELECT * FROM handover_packages WHERE id = $1', [id]);
     if (r.rowCount === 0) throw new NotFoundException('handover not found');
-    const { project } = await this.access.requireRead(actor, r.rows[0].project_id);
-    return this.handoverDetail({ ...r.rows[0], project_title: project.title });
+    await this.access.requireRead(actor, r.rows[0].project_id);
+    return this.handoverDetail(r.rows[0]);
   }
 }

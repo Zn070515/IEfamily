@@ -455,6 +455,22 @@ migrations/  seed/
 
 仍未覆盖：跨域事件/订阅契约、共享业务锚点、统一 Harness、跨届接续授权（后继项目/独立授权）。
 
+### E-22 阅读 ArtFlow v2 后的经验吸收（2026-12-03）
+
+阅读范围：`plus/` 架构、`docs/architecture/target/`、`docs/invariants/{authority,concurrency,lifecycle}.md`、`docs/incidents/`。
+
+**立即采纳**
+
+- 权威状态冻结公众快照（LIFE-02）：交接包新增 `project_title` 快照（迁移 `011`），项目改名不再影响已交接内容；新增回归。
+- 锁后重读再校验（AUTH-03）：项目写统一 `withLockedProject`。
+- 真实数据库并发证据（CONC-05）：并发开局/核验/结算/绑定 + 触发器故障注入。
+- 单一写命令与所有权（AUTH-01/08）：Controller 不直连 DB、Context 只写自有表、跨域读走契约。
+- 实时只做提醒、HTTP 是恢复权威：`GET /games/:id` 作为房间恢复入口。
+
+**明确暂缓（附触发条件）**：revision OCC、命令幂等回执、outbox/事件/投影、GET 读面声明、TEST/FORMAL 生命周期、媒体网关。原因与触发条件见 ADR-0011。
+
+验证：17 个测试文件 78 个用例通过；边界检查 58 个文件、11 个迁移通过；新增 ADR-0011。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。
