@@ -41,6 +41,8 @@ jobs:
       - run: npm run build
       - run: npm run check:boundaries
       - run: npm run check:secrets
+      - run: npm run test:schema
+      - run: npm run test:contracts
       - run: npx vitest run
 
   admin:

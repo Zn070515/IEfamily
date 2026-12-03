@@ -594,6 +594,18 @@ migrations/  seed/
 - 运维验证：备份恢复到临时库后 accounts/memberships/projects/schema_migrations 行数一致（19 个迁移），校验和通过；5×1MB 并发上传 784ms 全部 201，ClamAV 约 955 MiB / 1.37 GiB。
 - 测试：31 个文件 120 个用例通过；边界 76 文件 / 19 迁移；`check:secrets` 通过。API 已部署。
 
+### E-34 审计问题抽象为契约与 Schema 门禁（2026-12-03）
+
+- 新增 `test/contracts/`：
+  - `consumer-contract.ts`：七个消费者探针（项目/资产/文件/交接/锚点/日程/待办），`assertConsumerMatrix` 强制矩阵完整；新消费者加一处即覆盖所有场景。
+  - `consumer-fixture.ts`：一次构造内部项目 + 任务 + 私有文件 + 交接包 + 锚点 + 六类账号，成员状态切换即可复用。
+  - `read-contract.test.ts`：参与者全可见、非参与者/待核验/观察者全隐藏、后继部门只见交接与固定文件、离任后全隐藏。
+  - `schema-invariants.test.ts`：绕过应用层直接插入非法数据，验证唯一确认时段、锚点 XOR、文件字节/文件名约束与版本配对查询。
+  - `state-machines.test.ts`：重复接受、复活已拒绝时段、完成项目加任务、空白记忆——均须拒绝且状态不变。
+  - `fault-injection.ts`：带白名单的表插入故障触发器，文件补偿测试已改为复用。
+- CI：新增 `npm run test:schema` 与 `npm run test:contracts`，在完整测试前独立执行，失败可直接区分契约/约束问题与常规回归。
+- 验证：契约 3 文件 13 用例、Schema 2 文件 7 用例；全量 33 文件 132 用例通过；边界 76 文件 / 19 迁移。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

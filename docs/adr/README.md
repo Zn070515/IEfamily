@@ -19,7 +19,8 @@
 | 0013 文件存储防御 | Accepted（预览） | `file-storage.ts`、配额/限流、Caddy 限制 | `files`/`files-limits` e2e、预览冒烟 | 异地备份 |
 | 0014 ClamAV 与备份调度 | Accepted（预览） | compose `clamav`、服务器 crontab | EICAR 400、备份产物 | 签名更新失败时上传不可用 |
 | 0015 安全/逻辑评审修复 | Accepted（预览） | gateway、auth、connections、games、config | 8 项回归测试、`check:secrets` | 多实例限流 |
-| 0016 第四轮跨域一致性 | Accepted（预览） | file 补偿、anchors 授权、schedule 过滤、slot 019 | `read-contract`、补偿/锚点/日程测试 | 初始密码轮换待授权、通用契约接口 |
+| 0016 第四轮跨域一致性 | Accepted（预览） | file 补偿、anchors 授权、schedule 过滤、slot 019 | `read-contract`、补偿/锚点/日程测试 | 通用契约接口 |
+| 0017 审计抽象为门禁 | Accepted（预览） | `test/contracts/*`、CI 两步 | 消费者矩阵、Schema 不变量、状态机、故障注入 | 搜索/推荐等未来消费者待接入 |
 
 ## 本轮（第三轮评审后）补充
 

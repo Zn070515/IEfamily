@@ -6,6 +6,8 @@
     "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('src/migrations','dist/migrations',{recursive:true})\"",
     "start": "node dist/main.js",
     "test": "vitest run",
+    "test:schema": "vitest run test/schema.e2e.test.ts test/contracts/schema-invariants.test.ts",
+    "test:contracts": "vitest run test/contracts",
     "seed": "node dist/seed/seed.js",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",

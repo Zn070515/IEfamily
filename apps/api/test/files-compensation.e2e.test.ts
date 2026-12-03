@@ -6,6 +6,7 @@ import { HeritageService } from '../src/contexts/knowledge/heritage/heritage.ser
 import { pool } from '../src/platform/db';
 import { existsOnDisk } from '../src/contexts/knowledge/heritage/file-storage';
 import type { SessionAccount } from '../src/platform/session-account';
+import { withInsertFailure } from './contracts/fault-injection';
 
 let app: any;
 let server: any;
@@ -84,22 +85,11 @@ test('an audit failure rolls back the version instead of leaving a file-less ass
   const projectId = await createProject(a1);
   const service = app.get(HeritageService);
 
-  await pool.query(
-    `CREATE OR REPLACE FUNCTION fail_audit() RETURNS trigger AS $$
-     BEGIN RAISE EXCEPTION 'injected audit failure'; END; $$ LANGUAGE plpgsql;`,
-  );
-  await pool.query('DROP TRIGGER IF EXISTS fail_audit_trg ON audit_log');
-  await pool.query(
-    'CREATE TRIGGER fail_audit_trg BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION fail_audit()',
-  );
-  try {
+  await withInsertFailure('audit_log', async () => {
     await expect(
       service.createFileAsset(actor, projectId, { title: '审计失败', note: '' }, textFile('audit.txt', 'audit bytes')),
     ).rejects.toThrow();
-  } finally {
-    await pool.query('DROP TRIGGER IF EXISTS fail_audit_trg ON audit_log');
-    await pool.query('DROP FUNCTION IF EXISTS fail_audit()');
-  }
+  });
 
   const assets = await service.listAssets(actor, projectId);
   expect(assets).toHaveLength(0);
