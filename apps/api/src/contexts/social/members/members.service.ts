@@ -43,6 +43,9 @@ export class MembersService {
     if (actor.kind === 'observer') throw new ForbiddenException('observers cannot browse members');
 
     const term = (q || '').trim();
+    // Default browsing must show the whole roster; a keyword search stays a
+    // shortlist. 500 is a safety cap, not a page size.
+    const limit = term ? 50 : 500;
     const r = await pool.query(
       `SELECT a.id, a.display_name, a.username, a.title, d.name AS department_name,
               c.headline, c.skills, m.status AS membership_status, m.ends_at
@@ -61,8 +64,8 @@ export class MembersService {
                   WHERE skill ILIKE '%' || $1 || '%'
                ))
         ORDER BY d.name, a.display_name
-        LIMIT 20`,
-      [term],
+        LIMIT $2`,
+      [term, limit],
     );
     return r.rows.map((x) => ({
       id: x.id,

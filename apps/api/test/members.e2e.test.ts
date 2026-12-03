@@ -12,6 +12,31 @@ beforeAll(async () => {
   await resetAndSeed(app);
 });
 
+test('the default member list contains everyone, not just the first page', async () => {
+  for (let i = 1; i <= 25; i += 1) {
+    const acc = await pool.query(
+      `INSERT INTO accounts (display_name, username, password_hash, kind, department_code)
+       VALUES ($1, $2, $3, 'member', 'dept-a') RETURNING id`,
+      [`成员${String(i).padStart(2, '0')}`, `bulk${i}`, hashPassword(`pass-bulk${i}`)],
+    );
+    await pool.query(
+      `INSERT INTO memberships (account_id, department_code, status, starts_at)
+       VALUES ($1, 'dept-a', 'active', now())`,
+      [acc.rows[0].id],
+    );
+  }
+
+  const a1 = await request(app)
+    .post('/auth/login')
+    .send({ username: 'a1', password: 'pass-a1' });
+  const list = await request(app)
+    .get('/members')
+    .set('authorization', `Bearer ${a1.body.token}`);
+  expect(list.status).toBe(200);
+  expect(list.body.length).toBeGreaterThanOrEqual(25);
+  expect(list.body.some((m: any) => m.displayName === '成员25')).toBe(true);
+});
+
 test('alumni members remain discoverable for mentoring', async () => {
   const alumni = await pool.query(
     `INSERT INTO accounts (display_name, username, password_hash, kind, department_code, title)
