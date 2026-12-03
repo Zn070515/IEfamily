@@ -21,13 +21,13 @@
       <view class="badge badge-ended">后续切片</view>
     </view>
     <view class="muted">成员连接、传帮带、活动与共同记忆</view>
-    <view class="item row">
+    <view class="item row" bindtap="goMembers">
       <view>成员连接</view>
-      <view class="muted">即将开放</view>
+      <view class="muted">名片与搜索 ›</view>
     </view>
-    <view class="item row">
+    <view class="item row" bindtap="goConnections">
       <view>传帮带</view>
-      <view class="muted">即将开放</view>
+      <view class="muted">交流邀请与记录 ›</view>
     </view>
     <view class="item row">
       <view>共同活动</view>

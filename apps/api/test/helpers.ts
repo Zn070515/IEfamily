@@ -5,7 +5,7 @@ import { config } from '../src/config';
 export async function resetAndSeed(_app?: unknown) {
   await runMigrations();
   await pool.query(
-    'TRUNCATE audit_log, tasks, project_participants, projects, work_items, department_layouts, modules, memberships, accounts, departments CASCADE',
+    'TRUNCATE audit_log, connections, member_cards, tasks, project_participants, projects, work_items, department_layouts, modules, memberships, accounts, departments CASCADE',
   );
   await pool.query(
     `INSERT INTO departments (code, name, board, kind) VALUES

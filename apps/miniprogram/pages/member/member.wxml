@@ -1,0 +1,38 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <block wx:if="{{member}}">
+    <view class="card">
+      <view class="row">
+        <view class="title">{{member.displayName}}</view>
+        <view wx:if="{{member.title}}" class="badge badge-readonly">{{member.title}}</view>
+      </view>
+      <view class="muted">{{member.departmentName}}</view>
+      <view wx:if="{{member.headline}}" style="margin-top: 12rpx;">{{member.headline}}</view>
+      <view wx:if="{{member.bio}}" class="muted" style="margin-top: 8rpx;">{{member.bio}}</view>
+      <view wx:if="{{member.skills.length}}" style="margin-top: 12rpx;">
+        <text class="badge badge-active" wx:for="{{member.skills}}" wx:for-item="skill" wx:key="*this" style="margin: 0 8rpx 8rpx 0;">{{skill}}</text>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{!sent}}">
+      <view class="title" style="font-size: 30rpx;">发起经验交流</view>
+      <view class="muted">对方接受后，你们可以线下或自行安排交流</view>
+      <view class="field" style="margin-top: 20rpx;">
+        <view class="label">主题</view>
+        <input class="input" value="{{topic}}" bindinput="onTopic" placeholder="想交流什么" />
+      </view>
+      <view class="field">
+        <view class="label">留言</view>
+        <textarea class="input" value="{{message}}" bindinput="onMessage" placeholder="简单说明你的需求（可选）" />
+      </view>
+      <button class="btn" loading="{{sending}}" bindtap="invite">发送邀请</button>
+    </view>
+
+    <view class="card" wx:if="{{sent}}">
+      <view class="title" style="font-size: 30rpx;">邀请已发送</view>
+      <view class="muted" style="margin-top: 8rpx;">等待对方在“传帮带”中接受。</view>
+    </view>
+  </block>
+</view>

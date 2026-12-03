@@ -1,0 +1,22 @@
+<view class="page">
+  <view class="card">
+    <view class="title">我的名片</view>
+    <view class="muted">自愿公开；只有共同体成员能搜索到</view>
+
+    <view class="field" style="margin-top: 24rpx;">
+      <view class="label">一句话介绍</view>
+      <input class="input" value="{{headline}}" bindinput="onHeadline" placeholder="例如：会拍照的文艺部成员" />
+    </view>
+    <view class="field">
+      <view class="label">技能 / 可分享的方向</view>
+      <input class="input" value="{{skillsText}}" bindinput="onSkills" placeholder="用顿号或逗号分隔，如 摄影、剪辑" />
+    </view>
+    <view class="field">
+      <view class="label">补充说明</view>
+      <textarea class="input" value="{{bio}}" bindinput="onBio" placeholder="愿意交流的内容、时间方式等" />
+    </view>
+
+    <button class="btn" loading="{{saving}}" bindtap="save">保存名片</button>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+  </view>
+</view>

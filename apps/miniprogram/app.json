@@ -10,7 +10,11 @@
     "pages/layout/layout",
     "pages/projects/projects",
     "pages/project/project",
-    "pages/password/password"
+    "pages/password/password",
+    "pages/members/members",
+    "pages/member/member",
+    "pages/card/card",
+    "pages/connections/connections"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

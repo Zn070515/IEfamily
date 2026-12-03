@@ -15,6 +15,8 @@ import { WorkspaceService } from './workspace/workspace.service';
 import { ProjectsController } from './projects/projects.controller';
 import { ProjectsService } from './projects/projects.service';
 import { MembersController } from './members/members.controller';
+import { ConnectionsController } from './connections/connections.controller';
+import { ConnectionsService } from './connections/connections.service';
 
 @Module({
   controllers: [
@@ -27,12 +29,14 @@ import { MembersController } from './members/members.controller';
     WorkspaceController,
     ProjectsController,
     MembersController,
+    ConnectionsController,
   ],
   providers: [
     AccountsService,
     WorkService,
     WorkspaceService,
     ProjectsService,
+    ConnectionsService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ZodExceptionFilter },
   ],

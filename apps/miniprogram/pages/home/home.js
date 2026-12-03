@@ -93,6 +93,14 @@ Page({
     wx.navigateTo({ url: '/pages/password/password' });
   },
 
+  goMembers() {
+    wx.navigateTo({ url: '/pages/members/members' });
+  },
+
+  goConnections() {
+    wx.navigateTo({ url: '/pages/connections/connections' });
+  },
+
   goRegister() {
     wx.navigateTo({ url: '/pages/register/register' });
   },
