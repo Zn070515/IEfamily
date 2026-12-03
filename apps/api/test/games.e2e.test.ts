@@ -1,7 +1,7 @@
 import { test, expect, beforeAll } from 'vitest';
-import { GamesService, QUESTION_COUNT } from '../src/games/games.service';
+import { GamesService, QUESTION_COUNT } from '../src/contexts/experience/games/games.service';
 import { resetAndSeed } from './helpers';
-import { pool } from '../src/db';
+import { pool } from '../src/platform/db';
 
 const games = new GamesService();
 

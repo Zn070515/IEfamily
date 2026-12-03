@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { runMigrations, pool } from '../src/db';
+import { runMigrations, pool } from '../src/platform/db';
 
 test('migrations are idempotent and create tables', async () => {
   await runMigrations();

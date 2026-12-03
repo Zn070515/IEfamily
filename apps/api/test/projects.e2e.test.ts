@@ -2,7 +2,7 @@ import { test, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from './setup';
 import { resetAndSeed } from './helpers';
-import { pool } from '../src/db';
+import { pool } from '../src/platform/db';
 
 let app: any;
 

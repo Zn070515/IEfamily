@@ -2,7 +2,7 @@ import { test, expect, beforeAll } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { resetAndSeed } from './helpers';
-import { pool } from '../src/db';
+import { pool } from '../src/platform/db';
 
 beforeAll(async () => {
   await resetAndSeed();

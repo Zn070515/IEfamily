@@ -1,6 +1,6 @@
-import { pool, runMigrations } from '../src/db';
-import { hashPassword } from '../src/auth/password';
-import { config } from '../src/config';
+import { pool, runMigrations } from '../src/platform/db';
+import { hashPassword } from '../src/contexts/membership/auth/password';
+import { config } from '../src/platform/config';
 
 export async function resetAndSeed(_app?: unknown) {
   await runMigrations();

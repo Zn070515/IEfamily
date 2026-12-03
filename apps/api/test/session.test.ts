@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
-import { hashPassword, verifyPassword } from '../src/auth/password';
-import { signSession, verifySession } from '../src/auth/session.service';
+import { hashPassword, verifyPassword } from '../src/contexts/membership/auth/password';
+import { signSession, verifySession } from '../src/contexts/membership/auth/session.service';
 
 test('password roundtrip and wrong password', () => {
   const h = hashPassword('correct horse');

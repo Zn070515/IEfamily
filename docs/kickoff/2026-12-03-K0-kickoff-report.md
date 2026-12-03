@@ -367,6 +367,26 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 
 验证：16 个测试文件 67 个用例全部通过；边界检查 48 个文件、8 个迁移通过；CI 增加 `npm run check:boundaries`。API 已重新部署。
 
+### E-17 目录结构按上下文重排（2026-12-03）
+
+`apps/api/src` 从平铺的功能目录改为镜像 `DOMAIN_MAP` 的上下文结构：
+
+```
+platform/                  config db audit session-account zod.filter
+contexts/membership/       access + auth/accounts/admin/departments
+contexts/social/           members/connections
+contexts/collaboration/    work/projects
+contexts/composition/      layout
+contexts/experience/       games
+migrations/  seed/
+```
+
+- `AppModule` 只装配五个上下文模块与全局守卫/过滤器。
+- 上下文模块只组合本域的模块；跨域只允许 `membership/access` 与 auth 身份原语，边界检查器按新结构强制。
+- Controller 不得直连 `platform/db`；`platform/` 不得依赖任何上下文；迁移连续编号。
+- 新增 ADR-0009 记录目录结构与依赖规则。
+- 验证：16 个测试文件 67 个用例通过；边界检查 53 个文件、8 个迁移通过；双客户端 WebSocket 16/16；API 已部署，管理员登录 201。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

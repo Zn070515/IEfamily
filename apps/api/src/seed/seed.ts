@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
-import { pool, runMigrations } from '../db';
-import { hashPassword } from '../auth/password';
-import { config } from '../config';
+import { pool, runMigrations } from '../platform/db';
+import { hashPassword } from '../contexts/membership/auth/password';
+import { config } from '../platform/config';
 
 type Dept = [code: string, name: string, board: string, kind: 'department' | 'unit'];
 

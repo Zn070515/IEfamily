@@ -2,9 +2,9 @@ import 'reflect-metadata';
 import { WebSocketServer } from 'ws';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { runMigrations } from './db';
-import { GamesService } from './games/games.service';
-import { attachGameGateway } from './games/gateway';
+import { runMigrations } from './platform/db';
+import { GamesService } from './contexts/experience/games/games.service';
+import { attachGameGateway } from './contexts/experience/games/gateway';
 
 async function bootstrap() {
   await runMigrations();

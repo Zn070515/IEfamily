@@ -1,6 +1,6 @@
 import { test, expect, beforeAll, vi } from 'vitest';
 
-vi.mock('../src/auth/wechat.client', () => ({
+vi.mock('../src/contexts/membership/auth/wechat.client', () => ({
   exchangeCode: vi.fn(async (code: string) => `openid-${code}`),
 }));
 

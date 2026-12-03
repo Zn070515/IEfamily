@@ -2,8 +2,8 @@ import { test, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from './setup';
 import { resetAndSeed } from './helpers';
-import { pool } from '../src/db';
-import { hashPassword } from '../src/auth/password';
+import { pool } from '../src/platform/db';
+import { hashPassword } from '../src/contexts/membership/auth/password';
 
 let app: any;
 

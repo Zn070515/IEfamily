@@ -4,20 +4,16 @@ import { join, relative, resolve, sep } from 'node:path';
 const root = resolve(process.cwd(), 'src');
 const errors = [];
 
-const SHARED_TOP = new Set([
-  'session-account',
-  'db',
-  'audit',
-  'config',
-  'access',
-  'zod.filter',
-  'app.controller',
-]);
-const SHARED_PATHS = new Set([
-  'auth/session.service',
-  'auth/password',
-  'auth/public.decorator',
-  'auth/current.decorator',
+/**
+ * Cross-context contracts a context may import without declaring a module
+ * dependency. Everything else must stay inside its own context.
+ */
+const SHARED_CONTRACTS = new Set([
+  'contexts/membership/access',
+  'contexts/membership/auth/session.service',
+  'contexts/membership/auth/password',
+  'contexts/membership/auth/public.decorator',
+  'contexts/membership/auth/current.decorator',
 ]);
 
 function walk(dir) {
@@ -30,47 +26,65 @@ function walk(dir) {
   return out;
 }
 
+function contextOf(rel) {
+  const parts = rel.split('/');
+  return parts[0] === 'contexts' && parts.length > 2 ? `contexts/${parts[1]}` : null;
+}
+
 const files = walk(root);
 
 for (const file of files) {
   const rel = relative(root, file).split(sep).join('/');
-  const domain = rel.includes('/') ? rel.split('/')[0] : null;
   const text = readFileSync(file, 'utf8');
+  const ctx = contextOf(rel);
 
   if (rel === 'app.module.ts') {
     if (!/controllers:\s*\[\s*AppController\s*\]/.test(text)) {
       errors.push(`${rel}: AppModule must only declare AppController`);
     }
+    for (const m of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+      const target = relative(root, resolve(file, '..', m[1])).split(sep).join('/');
+      if (target === 'app.controller') continue;
+      if (target === 'platform/zod.filter') continue;
+      if (target === 'contexts/membership/auth/auth.guard') continue;
+      if (!/^contexts\/[^/]+\/[^/]+\.module$/.test(target)) {
+        errors.push(`${rel}: AppModule may only import context modules (${target})`);
+      }
+    }
     continue;
   }
+
   if (rel === 'main.ts') continue;
 
-  if (rel.endsWith('.controller.ts') && /from\s+['"]\.\.\/db['"]/.test(text)) {
+  if (rel.endsWith('.controller.ts') && /from\s+['"]\.\.\/\.\.\/platform\/db['"]/.test(text)) {
     errors.push(`${rel}: controllers must go through a service, not the db pool`);
   }
 
   for (const match of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
-    const target = match[1];
-    const resolved = resolve(file, '..', target);
-    const targetRel = relative(root, resolved).split(sep).join('/');
-    if (targetRel.startsWith('..')) continue;
+    const target = relative(root, resolve(file, '..', match[1])).split(sep).join('/');
+    if (target.startsWith('..')) continue;
+    const targetCtx = contextOf(target);
 
     if (rel.endsWith('.module.ts')) {
-      if (domain && !targetRel.startsWith(`${domain}/`)) {
-        errors.push(`${rel}: feature module imports outside its domain (${targetRel})`);
+      if (ctx && targetCtx !== ctx) {
+        errors.push(`${rel}: module imports outside its context (${target})`);
       }
       continue;
     }
 
-    if (!domain) continue;
-    const targetDomain = targetRel.split('/')[0];
-    if (targetDomain === domain) continue;
-
-    const bare = targetRel.replace(/\.ts$/, '');
-    const shared = (!bare.includes('/') && SHARED_TOP.has(bare)) || SHARED_PATHS.has(bare);
-    if (!shared) {
-      errors.push(`${rel}: cross-domain import ${targetRel} (declare a module contract instead)`);
+    if (rel.startsWith('platform/') && targetCtx) {
+      errors.push(`${rel}: platform must not depend on a context (${target})`);
+      continue;
     }
+
+    if (!ctx) continue;
+    if (targetCtx === ctx) continue;
+    if (target.startsWith('platform/')) continue;
+
+    const bare = target.replace(/\.ts$/, '');
+    if (SHARED_CONTRACTS.has(bare)) continue;
+
+    errors.push(`${rel}: cross-context import ${target} (use a context contract instead)`);
   }
 }
 
@@ -79,9 +93,8 @@ const migrations = readdirSync(migrationDir)
   .filter((f) => f.endsWith('.sql'))
   .sort();
 migrations.forEach((name, index) => {
-  const prefix = name.slice(0, 3);
   const expected = String(index + 1).padStart(3, '0');
-  if (prefix !== expected) {
+  if (name.slice(0, 3) !== expected) {
     errors.push(`migrations: expected ${expected}xx, found ${name}`);
   }
 });
