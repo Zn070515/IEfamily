@@ -1,0 +1,46 @@
+services:
+  db:
+    image: docker.m.daocloud.io/library/postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ieh
+      POSTGRES_PASSWORD: ${IEH_DB_PASSWORD:?set IEH_DB_PASSWORD}
+      POSTGRES_DB: ieh
+    volumes:
+      - ieh_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ieh -d ieh"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ../apps/api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://ieh:${IEH_DB_PASSWORD}@db:5432/ieh
+      SESSION_SECRET: ${IEH_SESSION_SECRET:?set IEH_SESSION_SECRET}
+      ADMIN_PASSWORD: ${IEH_ADMIN_PASSWORD:?set IEH_ADMIN_PASSWORD}
+      PORT: "3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ieh_caddy_data:/data
+    environment:
+      IEH_SITE_ADDRESS: ${IEH_SITE_ADDRESS:-xinxu-artflow.com}
+    depends_on:
+      - api
+
+volumes:
+  ieh_pgdata:
+  ieh_caddy_data:

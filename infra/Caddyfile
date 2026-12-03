@@ -1,0 +1,4 @@
+{$IEH_SITE_ADDRESS:xinxu-artflow.com} {
+	encode gzip
+	reverse_proxy api:3000
+}

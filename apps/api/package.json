@@ -3,9 +3,10 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('src/migrations','dist/migrations',{recursive:true})\"",
     "start": "node dist/main.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "node dist/seed/seed.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

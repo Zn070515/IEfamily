@@ -1,0 +1,101 @@
+import 'reflect-metadata';
+import { pool, runMigrations } from '../db';
+import { hashPassword } from '../auth/password';
+import { config } from '../config';
+
+type Dept = [code: string, name: string, board: string, kind: 'department' | 'unit'];
+
+const DEPARTMENTS: Dept[] = [
+  ['xinlian', '心理委员联合信息分会（心联）', '文化活动中心', 'department'],
+  ['tiyu', '体育部', '文化活动中心', 'department'],
+  ['wenyi', '文艺部', '文化活动中心', 'department'],
+  ['xueke', '学科部', '团委学生组织', 'department'],
+  ['zuzhi', '组织部', '团委学生组织', 'department'],
+  ['qingma', '青年马克思主义者学校信息分校（青马）', '团委学生组织', 'department'],
+  ['chuangshe', '创意设计小组（创设）', 'e之蓝工作室', 'department'],
+  ['caiqi', '采访企划小组（采企）', 'e之蓝工作室', 'department'],
+  ['xincai', '新闻采编小组（新采）', 'e之蓝工作室', 'department'],
+  ['yuntui', '运营推广小组（运推）', 'e之蓝工作室', 'department'],
+  ['bangongshi', '办公室', '服务发展部门', 'department'],
+  ['chengzhu', '成长互助会（成助）', '服务发展部门', 'department'],
+  ['zhixie', '青年志愿者协会信息分会（志协）', '服务发展部门', 'department'],
+  ['presidium', '主席团', '团委学生组织', 'unit'],
+];
+
+type SeedAccount = {
+  username: string;
+  displayName: string;
+  departmentCode: string | null;
+  kind: 'member' | 'observer' | 'admin';
+  membership: 'pending' | 'active' | 'ended' | null;
+};
+
+const ACCOUNTS: SeedAccount[] = [
+  { username: 'a1', displayName: '文艺部现任 A1', departmentCode: 'wenyi', kind: 'member', membership: 'active' },
+  { username: 'a2', displayName: '文艺部现任 A2', departmentCode: 'wenyi', kind: 'member', membership: 'active' },
+  { username: 'a3', displayName: '文艺部待核验 A3', departmentCode: 'wenyi', kind: 'member', membership: 'pending' },
+  { username: 'b1', displayName: '新采现任 B1', departmentCode: 'xincai', kind: 'member', membership: 'active' },
+  { username: 'p1', displayName: '主席团现任 P1', departmentCode: 'presidium', kind: 'member', membership: 'active' },
+  { username: 'alumni1', displayName: '文艺部往届 Alumni1', departmentCode: 'wenyi', kind: 'member', membership: 'ended' },
+  { username: 'observer1', displayName: '合成观察者', departmentCode: null, kind: 'observer', membership: null },
+  { username: config.adminUsername, displayName: '管理员', departmentCode: null, kind: 'admin', membership: null },
+];
+
+async function main() {
+  await runMigrations();
+
+  for (const [code, name, board, kind] of DEPARTMENTS) {
+    await pool.query(
+      `INSERT INTO departments (code, name, board, kind)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (code) DO NOTHING`,
+      [code, name, board, kind],
+    );
+  }
+
+  for (const acc of ACCOUNTS) {
+    const password =
+      acc.username === config.adminUsername ? config.adminPassword : `pass-${acc.username}`;
+    const inserted = await pool.query(
+      `INSERT INTO accounts (display_name, username, password_hash, kind, department_code)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (username) DO NOTHING
+       RETURNING id`,
+      [acc.displayName, acc.username, hashPassword(password), acc.kind, acc.departmentCode],
+    );
+
+    const id =
+      inserted.rows[0]?.id ||
+      (await pool.query('SELECT id FROM accounts WHERE username = $1', [acc.username])).rows[0].id;
+
+    if (!acc.membership || !acc.departmentCode) continue;
+
+    const existing = await pool.query(
+      'SELECT 1 FROM memberships WHERE account_id = $1 LIMIT 1',
+      [id],
+    );
+    if (existing.rowCount) continue;
+
+    await pool.query(
+      `INSERT INTO memberships (account_id, department_code, status, starts_at, ended_at)
+       VALUES ($1, $2, $3,
+         CASE WHEN $3 = 'pending' THEN NULL ELSE now() END,
+         CASE WHEN $3 = 'ended' THEN now() ELSE NULL END)`,
+      [id, acc.departmentCode, acc.membership],
+    );
+  }
+
+  const counts = await pool.query(
+    `SELECT (SELECT count(*) FROM departments) AS departments,
+            (SELECT count(*) FROM accounts) AS accounts,
+            (SELECT count(*) FROM memberships) AS memberships`,
+  );
+  console.log('seed complete', counts.rows[0]);
+  console.log('demo logins: a1/a2/a3/b1/p1/alumni1/observer1 with pass-<username>');
+  console.log('admin login uses ADMIN_PASSWORD');
+  await pool.end();
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
