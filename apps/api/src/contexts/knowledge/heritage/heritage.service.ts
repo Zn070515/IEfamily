@@ -534,6 +534,29 @@ export class HeritageService {
     }));
   }
 
+  /** Read contract for Discovery: handovers the actor may read, filtered by text. */
+  async searchVisibleHandovers(actor: SessionAccount, term: string, limit = 10) {
+    const ids = await this.access.readableProjectIds(actor);
+    const membership = await latestMembership(actor.id);
+    const dept = isActive(membership) ? membership?.department_code || null : null;
+    if (ids.length === 0 && !dept) return [];
+    const r = await pool.query(
+      `SELECT id, project_title, summary
+         FROM handover_packages
+        WHERE (project_id = ANY($1::uuid[])
+               OR ($2::text IS NOT NULL AND successor_department_code = $2))
+          AND (project_title ILIKE '%' || $3 || '%' OR summary ILIKE '%' || $3 || '%')
+        ORDER BY created_at DESC
+        LIMIT $4`,
+      [ids, dept, term, limit],
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      projectTitle: x.project_title,
+      summary: x.summary,
+    }));
+  }
+
   async getHandover(actor: SessionAccount, id: string) {
     const r = await pool.query('SELECT * FROM handover_packages WHERE id = $1', [id]);
     if (r.rowCount === 0) throw new NotFoundException('handover not found');

@@ -606,6 +606,14 @@ migrations/  seed/
 - CI：新增 `npm run test:schema` 与 `npm run test:contracts`，在完整测试前独立执行，失败可直接区分契约/约束问题与常规回归。
 - 验证：契约 3 文件 13 用例、Schema 2 文件 7 用例；全量 33 文件 132 用例通过；边界 76 文件 / 19 迁移。
 
+### E-35 统一搜索（2026-12-03）
+
+- 新增 Discovery `GET /search?q=`：成员、项目、资产、交接、记忆、锚点六个来源；每个来源用自己的契约判断可见性，Discovery 只合并已授权结果。
+- Collaboration 新增 `ProjectSearchService`（基于 `readableProjectIds`）；Knowledge 新增 `KnowledgeSearchService` 与 `HeritageService.searchVisibleHandovers`（含后继部门授权）；观察者不返回成员名录。
+- 契约矩阵新增 `search` 消费者，六类账号场景自动获得搜索断言。
+- 小程序新增全局搜索页与首页入口；同时修复成员列表只显示前 20 人（`d14f56f`，现完整 44 人）。
+- 验证：34 个测试文件 137 个用例通过；开发者工具 5/5（入口、完整名册 44、搜索命中、结果跳转）；体验版 `0.3.0`（103.2 KB）；API 已部署，演示数据已清理。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

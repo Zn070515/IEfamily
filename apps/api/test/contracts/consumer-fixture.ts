@@ -2,7 +2,15 @@ import request from 'supertest';
 import { pool } from '../../src/platform/db';
 import { hashPassword } from '../../src/contexts/membership/auth/password';
 
-export type ConsumerName = 'project' | 'assets' | 'file' | 'handover' | 'anchor' | 'schedule' | 'inbox';
+export type ConsumerName =
+  | 'project'
+  | 'assets'
+  | 'file'
+  | 'handover'
+  | 'anchor'
+  | 'schedule'
+  | 'inbox'
+  | 'search';
 
 export type ConsumerFixture = {
   server: any;

@@ -22,6 +22,7 @@ test('active participant resolves every consumer', async () => {
     anchor: true,
     schedule: true,
     inbox: true,
+    search: true,
   }, 'participant');
 });
 
@@ -34,6 +35,7 @@ test('active non-participant sees no internal fact anywhere', async () => {
     anchor: false,
     schedule: false,
     inbox: false,
+    search: false,
   }, 'non-participant');
 });
 
@@ -46,6 +48,7 @@ test('pending members get no internal fact', async () => {
     anchor: false,
     schedule: false,
     inbox: false,
+    search: false,
   }, 'pending');
 });
 
@@ -58,6 +61,7 @@ test('observers get no internal fact', async () => {
     anchor: false,
     schedule: false,
     inbox: false,
+    search: false,
   }, 'observer');
 });
 
@@ -70,6 +74,7 @@ test('successor department sees only the handover and its fixed files', async ()
     anchor: false,
     schedule: false,
     inbox: false,
+    search: false,
   }, 'successor');
 });
 
@@ -84,6 +89,7 @@ test('leaving the department removes every consumer, including successor files',
       anchor: false,
       schedule: false,
       inbox: false,
+      search: false,
     }, 'ended-participant');
   } finally {
     await setMembershipEnded(fx.participantId, false);

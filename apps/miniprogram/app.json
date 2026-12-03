@@ -27,7 +27,8 @@
     "pages/schedule/schedule",
     "pages/inbox/inbox",
     "pages/anchors/anchors",
-    "pages/anchor/anchor"
+    "pages/anchor/anchor",
+    "pages/search/search"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

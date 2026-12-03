@@ -123,6 +123,10 @@ Page({
     wx.navigateTo({ url: '/pages/handovers/handovers' });
   },
 
+  goSearch() {
+    wx.navigateTo({ url: '/pages/search/search' });
+  },
+
   goAnchors() {
     wx.navigateTo({ url: '/pages/anchors/anchors' });
   },

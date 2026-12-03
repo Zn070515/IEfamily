@@ -15,6 +15,13 @@
     </view>
   </view>
 
+  <view class="card" bindtap="goSearch">
+    <view class="row">
+      <view class="title" style="font-size: 30rpx;">全局搜索</view>
+      <view class="muted">成员 / 项目 / 资产 / 记忆 ›</view>
+    </view>
+  </view>
+
   <view class="card" wx:if="{{todoCount > 0}}" bindtap="goInbox">
     <view class="row">
       <view class="title" style="font-size: 30rpx;">我的待办</view>

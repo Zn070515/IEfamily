@@ -12,7 +12,7 @@
 
 ### 1. 消费者可见性契约（`test/contracts/consumer-contract.ts`）
 
-- 定义 `ConsumerName` 与探针表：`project`、`assets`、`file`、`handover`、`anchor`、`schedule`、`inbox`。每个探针通过真实 HTTP + 真实 token 判断“事实是否可见”，而不是只看状态码。
+- 定义 `ConsumerName` 与探针表：`project`、`assets`、`file`、`handover`、`anchor`、`schedule`、`inbox`、`search`。每个探针通过真实 HTTP + 真实 token 判断“事实是否可见”，而不是只看状态码。
 - `assertConsumerMatrix(fixture, token, expected)` 强制矩阵覆盖全部消费者；新增消费者只需加入探针表，所有场景自动扩展。
 - `consumer-fixture.ts` 一次构造内部项目、任务、私有文件、交接包、锚点与六类账号（参与者、非参与者、待核验、观察者、后继部门、离任者），场景只切换成员状态。
 - 场景矩阵：参与者全可见；非参与者/待核验/观察者全不可见；后继部门仅见交接包与固定版本文件；离任后全部不可见（含后继授权）。

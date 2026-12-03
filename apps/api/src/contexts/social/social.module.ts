@@ -5,6 +5,6 @@ import { ConnectionsModule } from './connections/connections.module';
 /** Social context: member discovery, cards and mentoring. */
 @Module({
   imports: [MembersModule, ConnectionsModule],
-  exports: [ConnectionsModule],
+  exports: [MembersModule, ConnectionsModule],
 })
 export class SocialContextModule {}

@@ -35,6 +35,13 @@ export const CONSUMERS: Record<ConsumerName, Probe> = {
     const r = await get(fx.server, token, '/inbox/me');
     return r.status === 200 && JSON.stringify(r.body).includes(fx.taskTitle);
   },
+  search: async (fx, token) => {
+    const r = await get(fx.server, token, '/search?q=' + encodeURIComponent('契约内部项目'));
+    return (
+      r.status === 200 &&
+      r.body.some((x: any) => x.type === 'project' && x.id === fx.projectId)
+    );
+  },
 };
 
 export type ConsumerMatrix = Record<ConsumerName, boolean>;

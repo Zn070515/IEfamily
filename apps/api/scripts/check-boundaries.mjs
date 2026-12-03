@@ -17,9 +17,12 @@ const SHARED_CONTRACTS = new Set([
   'contexts/collaboration/projects/projects-access.service',
   'contexts/collaboration/projects/open-tasks.service',
   'contexts/social/connections/connections.service',
+  'contexts/social/members/members.service',
+  'contexts/collaboration/projects/project-search.service',
   'contexts/experience/games/games.service',
   'contexts/knowledge/heritage/heritage.service',
   'contexts/knowledge/memory/memory.service',
+  'contexts/knowledge/search/knowledge-search.service',
 ]);
 
 function walk(dir) {
