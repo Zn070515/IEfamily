@@ -233,6 +233,20 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 
 已上传体验版 `0.0.2`（19.9 KB），待真机两账号复验（与 SP-01 的第二设备验证合并）。
 
+### E-08 管理后台（2026-12-03）
+
+工程：`apps/admin`（Vue 3 + Vite），部署在 `https://xinxu-artflow.com/console/`，由 Caddy `handle_path` 提供静态文件；API 仍在根路径。
+
+- 浏览器实测（agent-browser）：管理员登录成功；成员列表显示账号、部门、类型、状态、结束时间。
+- 将 a1 的结束时间设为过去时间 → 状态变为“已离任（待处理）”。
+- 服务端复核：a1 写工作返回 403，读工作返回 `readOnly: true`。
+- 修复：后台最初挂在 `/admin/`，与 API `/admin/*` 冲突（SPA 吞掉接口请求），已改挂 `/console/`。
+- 截图：`.automator/admin-enddate.png`。
+
+### ADR
+
+技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。
+
 ### 3.1 阻断项与最短解阻步骤
 
 | 项 | 阻断内容 | 需要用户执行的最短步骤 |

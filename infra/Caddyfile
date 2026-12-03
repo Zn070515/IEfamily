@@ -1,4 +1,13 @@
 {$IEH_SITE_ADDRESS:xinxu-artflow.com} {
 	encode gzip
+
+	redir /console /console/ 308
+
+	handle_path /console/* {
+		root * /srv/console
+		try_files {path} /index.html
+		file_server
+	}
+
 	reverse_proxy api:3000
 }

@@ -18,6 +18,21 @@ async function login(username: string, password?: string) {
   return r.body.token;
 }
 
+test('admin lists members with membership status; non-admin rejected', async () => {
+  const admin = await login('admin', 'admin-dev-password');
+  const list = await request(app).get('/admin/members').set('authorization', `Bearer ${admin}`);
+  expect(list.status).toBe(200);
+  const a1 = list.body.find((x: any) => x.username === 'a1');
+  expect(a1.status).toBe('active');
+  expect(a1.departmentName).toBe('文艺部');
+
+  const a1Token = await login('a1');
+  const denied = await request(app)
+    .get('/admin/members')
+    .set('authorization', `Bearer ${a1Token}`);
+  expect(denied.status).toBe(403);
+});
+
 test('non-admin cannot set end date', async () => {
   const a1 = await login('a1');
   const target = await pool.query("SELECT id FROM accounts WHERE username = 'a1'");
