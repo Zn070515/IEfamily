@@ -6,10 +6,10 @@ import { AccountsService } from './accounts.service';
 import { SessionAccount } from '../../../platform/session-account';
 
 const RegisterBody = z.object({
-  username: z.string().min(2),
-  displayName: z.string().min(1),
-  departmentCode: z.string().min(1),
-  password: z.string().min(6),
+  username: z.string().trim().min(2).max(40),
+  displayName: z.string().trim().min(1).max(40),
+  departmentCode: z.string().trim().min(1).max(40),
+  password: z.string().min(8).max(128),
 });
 
 @Controller()

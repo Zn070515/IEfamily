@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { pool } from '../../../platform/db';
+import { escapeLike } from '../../../platform/sql';
 import type { SessionAccount } from '../../../platform/session-account';
 import { writeAudit } from '../../../platform/audit';
 import { readContext, requireActiveMember } from '../../membership/access';
@@ -62,22 +63,33 @@ export class AnchorsService {
     return links.filter((_, i) => checks[i]);
   }
 
-  async list(actor: SessionAccount) {
-    await readContext(actor);
+  private async anchorRows(limit = 500) {
     const r = await pool.query(
-      `SELECT a.id, a.title, a.description, a.created_at,
+      `SELECT a.id, a.title, a.description, a.created_by, a.created_at,
               l.id AS link_id, l.kind, l.ref_id, l.url, l.label, l.created_at AS link_at
          FROM anchors a LEFT JOIN anchor_links l ON l.anchor_id = a.id
         ORDER BY a.created_at DESC, l.created_at
-        LIMIT 500`,
+        LIMIT $1`,
+      [limit * 4],
     );
-    const anchors = new Map<string, { id: string; title: string; description: string; createdAt: Date; links: LinkRow[] }>();
+    const anchors = new Map<
+      string,
+      {
+        id: string;
+        title: string;
+        description: string;
+        createdBy: string;
+        createdAt: Date;
+        links: LinkRow[];
+      }
+    >();
     for (const row of r.rows) {
       if (!anchors.has(row.id)) {
         anchors.set(row.id, {
           id: row.id,
           title: row.title,
           description: row.description,
+          createdBy: row.created_by,
           createdAt: row.created_at,
           links: [],
         });
@@ -93,10 +105,26 @@ export class AnchorsService {
         });
       }
     }
+    return [...anchors.values()].slice(0, limit);
+  }
 
+  private isVisible(
+    actor: SessionAccount,
+    anchor: { createdBy: string },
+    visibleLinks: LinkRow[],
+  ) {
+    // The creator always sees their own anchor; everyone else needs at least
+    // one link they may read, so titles/descriptions cannot leak an internal
+    // business object through the anchor itself.
+    return anchor.createdBy === actor.id || visibleLinks.length > 0;
+  }
+
+  async list(actor: SessionAccount) {
+    await readContext(actor);
     const out = [];
-    for (const anchor of anchors.values()) {
+    for (const anchor of await this.anchorRows(200)) {
       const visible = await this.visibleLinks(actor, anchor.links);
+      if (!this.isVisible(actor, anchor, visible)) continue;
       out.push({
         id: anchor.id,
         title: anchor.title,
@@ -104,6 +132,54 @@ export class AnchorsService {
         createdAt: anchor.createdAt,
         linkCount: visible.length,
       });
+    }
+    return out;
+  }
+
+  /** Read contract for Search: only anchors the actor may see. */
+  async search(actor: SessionAccount, term: string, limit = 10) {
+    await readContext(actor);
+    if (!term) return [];
+    const r = await pool.query(
+      `SELECT id, title, description, created_by, created_at FROM anchors
+        WHERE title ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%'
+        ORDER BY created_at DESC
+        LIMIT 50`,
+      [escapeLike(term)],
+    );
+    const ids = r.rows.map((x) => x.id);
+    if (ids.length === 0) return [];
+    const links = await pool.query(
+      `SELECT id, anchor_id, kind, ref_id, url, label, created_at
+         FROM anchor_links WHERE anchor_id = ANY($1::uuid[])`,
+      [ids],
+    );
+    const byAnchor = new Map<string, LinkRow[]>();
+    for (const link of links.rows) {
+      if (!byAnchor.has(link.anchor_id)) byAnchor.set(link.anchor_id, []);
+      byAnchor.get(link.anchor_id)!.push({
+        id: link.id,
+        kind: link.kind,
+        ref_id: link.ref_id,
+        url: link.url,
+        label: link.label,
+        created_at: link.created_at,
+      });
+    }
+    const out = [];
+    for (const row of r.rows) {
+      const anchor = {
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        createdBy: row.created_by,
+        createdAt: row.created_at,
+        links: byAnchor.get(row.id) || [],
+      };
+      const visible = await this.visibleLinks(actor, anchor.links);
+      if (!this.isVisible(actor, anchor, visible)) continue;
+      out.push({ id: anchor.id, title: anchor.title, description: anchor.description });
+      if (out.length >= limit) break;
     }
     return out;
   }
@@ -131,8 +207,11 @@ export class AnchorsService {
          FROM anchor_links WHERE anchor_id = $1 ORDER BY created_at`,
       [id],
     );
-    const visible = await this.visibleLinks(actor, links.rows);
     const a = r.rows[0];
+    const visible = await this.visibleLinks(actor, links.rows);
+    if (!this.isVisible(actor, { createdBy: a.created_by }, visible)) {
+      throw new NotFoundException('anchor not found');
+    }
     return {
       id: a.id,
       title: a.title,
@@ -162,8 +241,20 @@ export class AnchorsService {
 
   async addLink(actor: SessionAccount, anchorId: string, input: LinkInput) {
     await requireActiveMember(actor);
-    const anchor = await pool.query('SELECT 1 FROM anchors WHERE id = $1', [anchorId]);
+    const anchor = await pool.query(
+      'SELECT id, created_by FROM anchors WHERE id = $1',
+      [anchorId],
+    );
     if (anchor.rowCount === 0) throw new NotFoundException('anchor not found');
+    const links = await pool.query(
+      `SELECT id, kind, ref_id, url, label, created_at
+         FROM anchor_links WHERE anchor_id = $1`,
+      [anchorId],
+    );
+    const visible = await this.visibleLinks(actor, links.rows);
+    if (!this.isVisible(actor, { createdBy: anchor.rows[0].created_by }, visible)) {
+      throw new NotFoundException('anchor not found');
+    }
     await this.assertLinkTarget(actor, input);
 
     const url = input.kind === 'external' ? (input.url || '').trim() : null;

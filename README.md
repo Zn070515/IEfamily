@@ -32,7 +32,7 @@ cd apps/admin && npm install && npm run build
 
 - 私有文件落在 `UPLOAD_DIR`（预览为 `ieh_uploads` 卷），下载只经 `GET /files/:id`，每次按项目重新授权。
 - 上传防线：10 MB/文件、扩展名白名单 + 文件头校验、项目 512 MB 与账号 24h 256 MB/200 次配额、磁盘剩余空间下限、原子写入、0600、ClamAV 扫描（预览已启用，失败即拒绝）。
-- 备份：`infra/backup.sh` 生成数据库 dump 与 uploads 包（含 sha256，保留 14 天）。预览服务器 cron：04:15 备份、04:30 数据保留（审计 365 天 / 房间 30 天 / 待核验 90 天）、周日 04:45 上传校验与清理。
+- 备份：`infra/backup.sh` 生成数据库 dump 与 uploads 包（含 sha256，保留 14 天），先在临时目录完整生成再原子发布。预览服务器 cron：04:15 备份、04:30 数据保留（审计 365 天 / 房间 30 天 / 待核验 90 天）、周日 04:45 上传校验与清理、周日 05:00 `infra/restore-check.sh` 恢复最新备份到临时库并比对行数。
 - 保留脚本：`docker exec ieh-preview-api-1 node scripts/retention.mjs`；`DRY_RUN=1` 只统计。阈值用 `AUDIT_RETENTION_DAYS`、`GAME_RETENTION_DAYS`、`PENDING_RETENTION_DAYS` 调整。待核验账号若已有审计或业务引用，会整体保留并等待人工处理，避免产生无法登录/重新注册的孤儿账号。
 - 运行参数：`DB_POOL_MAX`、`DB_STATEMENT_TIMEOUT_MS`、`REGISTER_PER_HOUR`；API 容器内存上限 768 MB，`/healthz` 会真实检查数据库。
 - 巡检：`docker exec ieh-preview-api-1 node scripts/uploads-maintenance.mjs --verify`（完整性）；`--prune`（清理 24h 以上无引用文件）。

@@ -8,5 +8,6 @@ import { AnchorsService } from './anchors.service';
   imports: [CollaborationContextModule, KnowledgeContextModule],
   controllers: [AnchorsController],
   providers: [AnchorsService],
+  exports: [AnchorsService],
 })
 export class AnchorsModule {}

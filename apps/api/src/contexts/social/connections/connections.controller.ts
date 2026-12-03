@@ -86,6 +86,15 @@ export class ConnectionsController {
     return this.connections.confirmSlot(actor, id, slotId);
   }
 
+  @Post('connections/:id/slots/:slotId/cancel')
+  cancelSlot(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @Param('slotId') slotId: string,
+  ) {
+    return this.connections.cancelSlot(actor, id, slotId);
+  }
+
   @Post('connections/:id/complete')
   complete(@Current() actor: SessionAccount, @Param('id') id: string, @Body() body: unknown) {
     return this.connections.complete(actor, id, NoteBody.parse(body).note);

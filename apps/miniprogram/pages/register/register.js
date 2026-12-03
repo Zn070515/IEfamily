@@ -16,7 +16,8 @@ Page({
   onLoad() {
     api
       .request('/departments')
-      .then((departments) => {
+      .then((all) => {
+        const departments = all.filter((d) => d.kind === 'department');
         this.setData({
           departments,
           deptNames: departments.map((d) => `${d.board} · ${d.name}`)

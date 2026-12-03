@@ -225,7 +225,40 @@ export class HeritageService {
     }
   }
 
+  private uploadSlots = new Map<string, number>();
+  private uploadTotal = 0;
+
+  private async withUploadSlot<T>(accountId: string, fn: () => Promise<T>): Promise<T> {
+    const maxPerAccount = Number(process.env.UPLOAD_MAX_CONCURRENT || 3);
+    const maxGlobal = Number(process.env.UPLOAD_MAX_CONCURRENT_TOTAL || 8);
+    const current = this.uploadSlots.get(accountId) || 0;
+    if (current >= maxPerAccount || this.uploadTotal >= maxGlobal) {
+      throw new HttpException('too many concurrent uploads', 429);
+    }
+    this.uploadSlots.set(accountId, current + 1);
+    this.uploadTotal += 1;
+    try {
+      return await fn();
+    } finally {
+      this.uploadTotal -= 1;
+      const left = (this.uploadSlots.get(accountId) || 1) - 1;
+      if (left <= 0) this.uploadSlots.delete(accountId);
+      else this.uploadSlots.set(accountId, left);
+    }
+  }
+
   async createFileAsset(
+    actor: SessionAccount,
+    projectId: string,
+    input: { title: string; note: string },
+    file: UploadFile | undefined,
+  ) {
+    return this.withUploadSlot(actor.id, () =>
+      this.createFileAssetInner(actor, projectId, input, file),
+    );
+  }
+
+  private async createFileAssetInner(
     actor: SessionAccount,
     projectId: string,
     input: { title: string; note: string },
@@ -275,6 +308,17 @@ export class HeritageService {
   }
 
   async addFileVersion(
+    actor: SessionAccount,
+    assetId: string,
+    note: string,
+    file: UploadFile | undefined,
+  ) {
+    return this.withUploadSlot(actor.id, () =>
+      this.addFileVersionInner(actor, assetId, note, file),
+    );
+  }
+
+  private async addFileVersionInner(
     actor: SessionAccount,
     assetId: string,
     note: string,
@@ -458,8 +502,50 @@ export class HeritageService {
     return this.getHandover(actor, r.rows[0].id);
   }
 
-  private async handoverDetail(handover: any) {
-    const refs = await this.resolveRefs(handover.refs || []);
+  private async refMapsFor(handovers: any[]) {
+    const pairs: { assetId: string; version: number }[] = [];
+    const seen = new Set<string>();
+    for (const handover of handovers) {
+      for (const ref of handover.refs || []) {
+        const key = `${ref.assetId}:${ref.version}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          pairs.push(ref);
+        }
+      }
+    }
+    if (pairs.length === 0) return new Map<string, any>();
+    const r = await pool.query(
+      `SELECT a.id AS asset_id, a.title, v.version, v.kind, v.content, v.note,
+              f.id AS file_id, f.original_name
+         FROM unnest($1::uuid[], $2::int[]) AS x(asset_id, version)
+         JOIN assets a ON a.id = x.asset_id
+         JOIN asset_versions v ON v.asset_id = x.asset_id AND v.version = x.version
+         LEFT JOIN asset_files f ON f.asset_id = v.asset_id AND f.version = v.version`,
+      [pairs.map((p) => p.assetId), pairs.map((p) => p.version)],
+    );
+    const map = new Map<string, any>();
+    for (const x of r.rows) {
+      map.set(`${x.asset_id}:${x.version}`, {
+        assetId: x.asset_id,
+        title: x.title,
+        version: x.version,
+        kind: x.kind,
+        content: x.content,
+        note: x.note,
+        fileId: x.file_id || null,
+        fileName: x.original_name || null,
+      });
+    }
+    return map;
+  }
+
+  private async handoverDetail(handover: any, refMap?: Map<string, any>) {
+    const refs = refMap
+      ? (handover.refs || [])
+          .map((ref: any) => refMap.get(`${ref.assetId}:${ref.version}`))
+          .filter(Boolean)
+      : await this.resolveRefs(handover.refs || []);
     return {
       id: handover.id,
       projectId: handover.project_id,
@@ -498,8 +584,9 @@ export class HeritageService {
         ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
       [projectId, page.limit, page.offset],
     );
+    const refMap = await this.refMapsFor(r.rows);
     const out = [];
-    for (const row of r.rows) out.push(await this.handoverDetail(row));
+    for (const row of r.rows) out.push(await this.handoverDetail(row, refMap));
     return out;
   }
 
@@ -521,8 +608,9 @@ export class HeritageService {
         LIMIT $3 OFFSET $4`,
       [ids, dept, page.limit, page.offset],
     );
+    const refMap = await this.refMapsFor(r.rows);
     const out = [];
-    for (const row of r.rows) out.push(await this.handoverDetail(row));
+    for (const row of r.rows) out.push(await this.handoverDetail(row, refMap));
     return out;
   }
 

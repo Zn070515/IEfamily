@@ -87,6 +87,44 @@ test('anchors group cross-context links without granting access', async () => {
   expect(projectRead.status).toBe(403);
 });
 
+test('an anchor without a visible link is visible only to its creator', async () => {
+  const a1 = await login('a1');
+  const b1 = await login('b1');
+  const anchor = await request(app)
+    .post('/anchors')
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '私有筹备锚点', description: '内部事项' });
+  expect(anchor.status).toBe(201);
+
+  const creatorList = await request(app).get('/anchors').set('authorization', `Bearer ${a1}`);
+  expect(creatorList.body.some((x: any) => x.id === anchor.body.id)).toBe(true);
+
+  const otherList = await request(app).get('/anchors').set('authorization', `Bearer ${b1}`);
+  expect(otherList.body.some((x: any) => x.id === anchor.body.id)).toBe(false);
+
+  const otherGet = await request(app)
+    .get(`/anchors/${anchor.body.id}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(otherGet.status).toBe(404);
+
+  const otherSearch = await request(app)
+    .get('/search?q=' + encodeURIComponent('私有筹备'))
+    .set('authorization', `Bearer ${b1}`);
+  expect(otherSearch.body.some((x: any) => x.type === 'anchor' && x.id === anchor.body.id)).toBe(
+    false,
+  );
+
+  const shared = await request(app)
+    .post(`/anchors/${anchor.body.id}/links`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ kind: 'external', url: 'https://example.com/anchor', label: '公开链接' });
+  expect(shared.status).toBe(201);
+  const nowVisible = await request(app)
+    .get(`/anchors/${anchor.body.id}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(nowVisible.status).toBe(200);
+});
+
 test('anchor writes require an active member; reads allow verified members', async () => {
   const a2 = await login('a2');
   const denied = await request(app)

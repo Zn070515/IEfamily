@@ -79,6 +79,24 @@ Page({
       .catch((err) => this.setData({ error: api.errorText(err), saving: false }));
   },
 
+  cancel(e) {
+    const slotId = e.currentTarget.dataset.id;
+    wx.showModal({
+      title: '取消这个时间？',
+      content: '取消后需要重新提议并等待对方确认。',
+      success: (res) => {
+        if (!res.confirm) return;
+        api
+          .request(`/connections/${this.data.id}/slots/${slotId}/cancel`, {
+            method: 'POST',
+            data: {}
+          })
+          .then(() => this.load())
+          .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
+      }
+    });
+  },
+
   confirm(e) {
     const slotId = e.currentTarget.dataset.id;
     api

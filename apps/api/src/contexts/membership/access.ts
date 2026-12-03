@@ -9,9 +9,13 @@ export type MembershipRow = {
 };
 
 export async function latestMembership(accountId: string): Promise<MembershipRow | null> {
+  // Prefer a currently-active row over a newer ended one, so a completed
+  // transfer does not hide an older still-valid membership.
   const r = await pool.query(
     `SELECT department_code, status, ends_at FROM memberships
-      WHERE account_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      WHERE account_id = $1
+      ORDER BY (status = 'active') DESC, created_at DESC
+      LIMIT 1`,
     [accountId],
   );
   return (r.rows[0] as MembershipRow) || null;
@@ -51,13 +55,17 @@ export async function readContext(actor: SessionAccount) {
 }
 
 /** Active member of the given department, else 403. */
-export async function requireDepartmentMember(actor: SessionAccount, departmentCode: string) {
+export async function requireDepartmentMember(
+  actor: SessionAccount,
+  departmentCode: string,
+  options: { allowPresidium?: boolean } = {},
+) {
   const membership = await latestMembership(actor.id);
   if (!isActive(membership)) throw new ForbiddenException('not an active member');
-  if (
-    membership?.department_code !== departmentCode &&
-    membership?.department_code !== PRESIDIUM_CODE
-  ) {
+  const sameDepartment = membership?.department_code === departmentCode;
+  const presidium =
+    options.allowPresidium && membership?.department_code === PRESIDIUM_CODE;
+  if (!sameDepartment && !presidium) {
     throw new ForbiddenException('cross-department write is not allowed');
   }
   return membership as MembershipRow;

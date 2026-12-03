@@ -101,15 +101,32 @@ export class MemoryService {
   ) {
     await readContext(actor);
     const r = await pool.query(
-      `SELECT m.id FROM memories m
+      `SELECT m.id, m.kind, m.title, m.occurred_at, m.created_at,
+              (SELECT json_agg(json_build_object(
+                        'accountId', c.account_id,
+                        'displayName', a.display_name,
+                        'summary', c.summary,
+                        'updatedAt', c.updated_at) ORDER BY c.created_at)
+                 FROM memory_contributions c JOIN accounts a ON a.id = c.account_id
+                WHERE c.memory_id = m.id) AS contributions,
+              (SELECT array_agg(a2.display_name ORDER BY a2.display_name)
+                 FROM memory_participants mp JOIN accounts a2 ON a2.id = mp.account_id
+                WHERE mp.memory_id = m.id) AS participant_names
+         FROM memories m
          JOIN memory_participants me ON me.memory_id = m.id AND me.account_id = $1
         ORDER BY m.occurred_at DESC, m.id DESC
         LIMIT $2 OFFSET $3`,
       [actor.id, page.limit, page.offset],
     );
-    const out = [];
-    for (const row of r.rows) out.push(await this.get(actor, row.id));
-    return out;
+    return r.rows.map((x) => ({
+      id: x.id,
+      kind: x.kind,
+      title: x.title,
+      occurredAt: x.occurred_at,
+      createdAt: x.created_at,
+      participants: x.participant_names || [],
+      contributions: x.contributions || [],
+    }));
   }
 
   async get(actor: SessionAccount, id: string) {

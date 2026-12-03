@@ -27,10 +27,16 @@ export class AccountsService {
     if (!allowWithin(`register:${ip}`, config.registerPerHour, 60 * 60 * 1000)) {
       throw new HttpException('too many registrations', 429);
     }
-    const dept = await pool.query('SELECT 1 FROM departments WHERE code = $1', [
+    const dept = await pool.query('SELECT kind FROM departments WHERE code = $1', [
       input.departmentCode,
     ]);
     if (dept.rowCount === 0) throw new NotFoundException('department not found');
+    // Units (presidium) are staffed by the organization, never by public
+    // self-registration; otherwise a presidium member could verify a second
+    // account into the unit and multiply cross-department rights.
+    if (dept.rows[0].kind !== 'department') {
+      throw new ForbiddenException('registration is only open to departments');
+    }
 
     return withTx(async (c) => {
       const taken = await c.query('SELECT 1 FROM accounts WHERE username = $1', [input.username]);
@@ -82,13 +88,19 @@ export class AccountsService {
     if (!verifier.active) throw new ForbiddenException('not an active member');
 
     const target = await pool.query(
-      `SELECT m.id AS membership_id, m.department_code, m.status
-         FROM memberships m WHERE m.account_id = $1 LIMIT 1`,
+      `SELECT m.id AS membership_id, m.department_code, m.status, d.kind
+         FROM memberships m JOIN departments d ON d.code = m.department_code
+        WHERE m.account_id = $1
+        ORDER BY m.created_at DESC
+        LIMIT 1`,
       [targetAccountId],
     );
     if (target.rowCount === 0) throw new NotFoundException('account not found');
 
     const row = target.rows[0];
+    if (row.kind !== 'department') {
+      throw new ForbiddenException('unit membership is managed by the administrator');
+    }
     if (verifier.departmentCode !== row.department_code && !verifier.presidium) {
       throw new ForbiddenException('cross-department verification is not allowed');
     }

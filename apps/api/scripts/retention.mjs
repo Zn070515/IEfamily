@@ -83,8 +83,8 @@ async function pruneGames() {
         break;
       }
       const ids = rooms.rows.map((x) => x.id);
-      await client.query('DELETE FROM game_answers WHERE room_id = ANY($1::uuid[])', [ids]);
-      await client.query('DELETE FROM game_players WHERE room_id = ANY($1::uuid[])', [ids]);
+      // Answers and players cascade with the room, so a room that fails the
+      // predicate at delete time keeps its children intact.
       const r = await client.query(
         `DELETE FROM game_rooms
           WHERE id = ANY($2::uuid[])
@@ -93,7 +93,7 @@ async function pruneGames() {
       );
       await client.query('COMMIT');
       removed += r.rowCount;
-      if (rooms.rowCount < 200) {
+      if (r.rowCount === 0 || rooms.rowCount < 200) {
         client.release();
         break;
       }

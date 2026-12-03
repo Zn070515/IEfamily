@@ -159,25 +159,75 @@ export class ConnectionsService {
     startsAt: Date,
     minutes: number,
   ) {
-    const c = await this.requireParticipantConnection(actor, connectionId);
-    if (c.status !== 'accepted') throw new ConflictException('connection is not active');
+    await requireCulturalMember(actor);
     if (startsAt.getTime() <= Date.now()) {
       throw new ConflictException('slot must be in the future');
     }
-    const confirmed = await pool.query(
-      `SELECT 1 FROM connection_slots WHERE connection_id = $1 AND status = 'confirmed'`,
-      [connectionId],
-    );
-    if ((confirmed.rowCount ?? 0) > 0) {
-      throw new ConflictException('a time is already confirmed; rescheduling is not supported yet');
-    }
-    const r = await pool.query(
-      `INSERT INTO connection_slots (connection_id, proposed_by, starts_at, minutes)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, connection_id, proposed_by, starts_at, minutes, status`,
-      [connectionId, actor.id, startsAt, minutes],
-    );
-    return this.slotView(r.rows[0], actor.id);
+
+    return withTx(async (c) => {
+      // Lock the connection so a concurrent confirmation cannot slip between
+      // the "no confirmed time" check and the insert.
+      const conn = await c.query('SELECT * FROM connections WHERE id = $1 FOR UPDATE', [
+        connectionId,
+      ]);
+      if (conn.rowCount === 0) throw new NotFoundException('connection not found');
+      const connection = conn.rows[0];
+      if (connection.from_id !== actor.id && connection.to_id !== actor.id) {
+        throw new ForbiddenException('not a participant');
+      }
+      if (connection.status !== 'accepted') {
+        throw new ConflictException('connection is not active');
+      }
+      const confirmed = await c.query(
+        `SELECT 1 FROM connection_slots WHERE connection_id = $1 AND status = 'confirmed'`,
+        [connectionId],
+      );
+      if ((confirmed.rowCount ?? 0) > 0) {
+        throw new ConflictException(
+          'a time is already confirmed; cancel it before proposing a new time',
+        );
+      }
+      const r = await c.query(
+        `INSERT INTO connection_slots (connection_id, proposed_by, starts_at, minutes)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, connection_id, proposed_by, starts_at, minutes, status`,
+        [connectionId, actor.id, startsAt, minutes],
+      );
+      return this.slotView(r.rows[0], actor.id);
+    });
+  }
+
+  /** Cancel a proposed or confirmed time; a new proposal can then be made. */
+  async cancelSlot(actor: SessionAccount, connectionId: string, slotId: string) {
+    await requireCulturalMember(actor);
+    await withTx(async (c) => {
+      const conn = await c.query('SELECT * FROM connections WHERE id = $1 FOR UPDATE', [
+        connectionId,
+      ]);
+      if (conn.rowCount === 0) throw new NotFoundException('connection not found');
+      const connection = conn.rows[0];
+      if (connection.from_id !== actor.id && connection.to_id !== actor.id) {
+        throw new ForbiddenException('not a participant');
+      }
+      const slot = await c.query(
+        'SELECT id, status FROM connection_slots WHERE id = $1 AND connection_id = $2',
+        [slotId, connectionId],
+      );
+      if (slot.rowCount === 0) throw new NotFoundException('slot not found');
+      if (!['proposed', 'confirmed'].includes(slot.rows[0].status)) {
+        throw new ConflictException('slot cannot be cancelled');
+      }
+      await c.query(`UPDATE connection_slots SET status = 'cancelled' WHERE id = $1`, [slotId]);
+      await writeAudit(
+        actor.id,
+        'CONNECTION_SLOT_CANCELLED',
+        'connection',
+        connectionId,
+        { slotId, previous: slot.rows[0].status },
+        c,
+      );
+    });
+    return this.listSlots(actor, connectionId);
   }
 
   async listSlots(actor: SessionAccount, connectionId: string) {
@@ -290,6 +340,7 @@ export class ConnectionsService {
          JOIN connections c ON c.id = s.connection_id
          JOIN accounts a ON a.id = s.proposed_by
         WHERE s.status = 'proposed'
+          AND s.starts_at > now()
           AND s.proposed_by <> $1
           AND c.status = 'accepted'
           AND (c.from_id = $1 OR c.to_id = $1)

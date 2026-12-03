@@ -8,7 +8,7 @@
 
   <view class="card" wx:if="{{confirmed}}">
     <view class="title" style="font-size: 30rpx;">时间已确认</view>
-    <view class="muted">如需改期，当前版本尚未开放；请先在线下沟通。</view>
+    <view class="muted">如需改期，请先在下方“已提议”中取消该时间，再重新提议。</view>
   </view>
 
   <view class="card" wx:if="{{!confirmed}}">
@@ -57,6 +57,13 @@
         <view wx:elif="{{item.status === 'proposed' && item.mine}}" class="muted" style="margin-left: 12rpx;">
           等待对方确认
         </view>
+        <button
+          wx:if="{{item.status === 'proposed' || item.status === 'confirmed'}}"
+          class="btn btn-ghost"
+          style="margin:0 0 0 12rpx; padding: 6rpx 20rpx; font-size: 22rpx;"
+          data-id="{{item.id}}"
+          bindtap="cancel"
+        >取消</button>
       </view>
     </view>
   </view>

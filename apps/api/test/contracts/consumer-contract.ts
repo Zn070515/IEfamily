@@ -63,6 +63,18 @@ export const CONSUMERS: Record<ConsumerName, Probe> = {
   },
 };
 
+/** Explicit registry: a new read surface must be added here and in CONSUMERS. */
+export const CONSUMER_MANIFEST: Record<ConsumerName, { endpoint: string; owner: string }> = {
+  project: { endpoint: '/projects/:id', owner: 'collaboration' },
+  assets: { endpoint: '/projects/:id/assets', owner: 'knowledge' },
+  file: { endpoint: '/files/:id', owner: 'knowledge' },
+  handover: { endpoint: '/handovers/:id', owner: 'knowledge' },
+  anchor: { endpoint: '/anchors/:id', owner: 'discovery' },
+  schedule: { endpoint: '/schedule/me', owner: 'collaboration' },
+  inbox: { endpoint: '/inbox/me', owner: 'discovery' },
+  search: { endpoint: '/search', owner: 'discovery' },
+};
+
 export type ConsumerMatrix = Record<ConsumerName, boolean>;
 
 /**

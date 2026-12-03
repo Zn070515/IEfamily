@@ -62,7 +62,7 @@ export class WorkspaceService {
   }
 
   async saveLayout(actor: SessionAccount, departmentCode: string, input: LayoutInput) {
-    await requireDepartmentMember(actor, departmentCode);
+    await requireDepartmentMember(actor, departmentCode, { allowPresidium: true });
 
     const registry = await this.modules();
     const known = new Set(registry.map((m) => m.code));

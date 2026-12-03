@@ -10,12 +10,19 @@ COMPOSE="docker compose -p ieh-preview -f compose.preview.yml"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/ieh-backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$BACKUP_DIR"
+TMP="$BACKUP_DIR/.incomplete-$STAMP"
+mkdir -p "$BACKUP_DIR" "$TMP"
+trap 'rm -rf "$TMP"' EXIT
 
-$COMPOSE exec -T db pg_dump -U ieh -d ieh --format=custom > "$BACKUP_DIR/db-$STAMP.dump"
-$COMPOSE exec -T api tar -czf - -C /app/data uploads > "$BACKUP_DIR/uploads-$STAMP.tar.gz"
+$COMPOSE exec -T db pg_dump -U ieh -d ieh --format=custom > "$TMP/db-$STAMP.dump"
+$COMPOSE exec -T api tar -czf - -C /app/data uploads > "$TMP/uploads-$STAMP.tar.gz"
 
-( cd "$BACKUP_DIR" && sha256sum "db-$STAMP.dump" "uploads-$STAMP.tar.gz" > "checksums-$STAMP.txt" )
+( cd "$TMP" && sha256sum "db-$STAMP.dump" "uploads-$STAMP.tar.gz" > "checksums-$STAMP.txt" )
+
+# Publish only after every artifact and checksum exists.
+mv "$TMP/db-$STAMP.dump" "$TMP/uploads-$STAMP.tar.gz" "$TMP/checksums-$STAMP.txt" "$BACKUP_DIR/"
+trap - EXIT
+rmdir "$TMP"
 
 find "$BACKUP_DIR" -type f -mtime +"$RETENTION_DAYS" -delete
 echo "backup complete: $BACKUP_DIR ($STAMP)"

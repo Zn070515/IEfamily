@@ -26,6 +26,7 @@
 | 0020 复审遗留收口 | Accepted（预览） | 分页、保留回滚、LIKE 转义、迁移超时、健康缓存 | 分页/并发/失效引用/保留测试 | 多实例限流、异地备份 |
 | 0021 第五轮缺陷修复 | Accepted（预览） | 保留事务、密码原子、WS 过期、Harness 结构化 | 保留/密码/WS/时段/契约测试 | 锚点治理、改期语义 |
 | 0022 主席团跨部门权限 | Accepted（预览） | `activeDepartmentScope`、工作/布局/核验 | `presidium.test`、UI 选择器 | 项目/文件不自动扩展 |
+| 0023 第六轮复审修复 | Accepted（预览） | 注册/核验收紧、时段取消、保留级联、锚点可见性、trigram | `presidium`/`schedule`/`anchors`/`retention` 测试 | 异地备份、监控 |
 
 ## 本轮（第三轮评审后）补充
 

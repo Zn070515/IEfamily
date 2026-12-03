@@ -111,6 +111,50 @@ test('the proposer cannot confirm their own slot', async () => {
   expect(list.body.find((s: any) => s.id === slot.body.id).mine).toBe(true);
 });
 
+test('cancelling a confirmed time allows rescheduling', async () => {
+  const { id, a1, b1 } = await acceptedConnection();
+  const s1 = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ startsAt: new Date(Date.now() + 3600_000).toISOString(), minutes: 30 });
+  await request(app)
+    .post(`/connections/${id}/slots/${s1.body.id}/confirm`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({});
+
+  const cancelled = await request(app)
+    .post(`/connections/${id}/slots/${s1.body.id}/cancel`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({});
+  expect(cancelled.status).toBe(201);
+  expect(cancelled.body.find((x: any) => x.id === s1.body.id).status).toBe('cancelled');
+
+  const s2 = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ startsAt: new Date(Date.now() + 7200_000).toISOString(), minutes: 30 });
+  expect(s2.status).toBe(201);
+
+  const confirmed = await request(app)
+    .post(`/connections/${id}/slots/${s2.body.id}/confirm`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({});
+  expect(confirmed.status).toBe(201);
+});
+
+test('past proposals never enter the inbox', async () => {
+  const { id, a1, b1 } = await acceptedConnection();
+  const a1Id = (await pool.query("SELECT id FROM accounts WHERE username = 'a1'")).rows[0].id;
+  const past = await pool.query(
+    `INSERT INTO connection_slots (connection_id, proposed_by, starts_at, status)
+     VALUES ($1, $2, now() - interval '2 hours', 'proposed') RETURNING id`,
+    [id, a1Id],
+  );
+
+  const inbox = await request(app).get('/inbox/me').set('authorization', `Bearer ${b1}`);
+  expect(inbox.body.items.some((x: any) => x.id === `slot:${past.rows[0].id}`)).toBe(false);
+});
+
 test('a confirmed connection rejects new proposals and expired slots cannot be confirmed', async () => {
   const { id, a1, b1 } = await acceptedConnection();
   const s1 = await request(app)

@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { pool } from '../../../platform/db';
-import { escapeLike } from '../../../platform/sql';
 import type { SessionAccount } from '../../../platform/session-account';
 import { readContext } from '../../membership/access';
 import { MembersService } from '../../social/members/members.service';
 import { ProjectSearchService } from '../../collaboration/projects/project-search.service';
 import { KnowledgeSearchService } from '../../knowledge/search/knowledge-search.service';
+import { AnchorsService } from '../anchors/anchors.service';
 
 export type SearchItem = {
   type: 'member' | 'project' | 'asset' | 'handover' | 'memory' | 'anchor';
@@ -24,6 +23,7 @@ export class SearchService {
     private readonly members: MembersService,
     private readonly projects: ProjectSearchService,
     private readonly knowledge: KnowledgeSearchService,
+    private readonly anchors: AnchorsService,
   ) {}
 
   async search(actor: SessionAccount, rawTerm?: string): Promise<SearchItem[]> {
@@ -38,7 +38,7 @@ export class SearchService {
         : this.members.search(actor, term).then((rows) => rows.slice(0, 10)),
       this.projects.search(actor, term),
       this.knowledge.search(actor, term),
-      this.searchAnchors(term),
+      this.anchors.search(actor, term),
     ]);
 
     return [
@@ -83,18 +83,4 @@ export class SearchService {
     ];
   }
 
-  private async searchAnchors(term: string) {
-    const r = await pool.query(
-      `SELECT id, title, description FROM anchors
-        WHERE title ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%'
-        ORDER BY created_at DESC
-        LIMIT 10`,
-      [escapeLike(term)],
-    );
-    return r.rows.map((x) => ({
-      id: x.id,
-      title: x.title,
-      description: x.description,
-    }));
-  }
 }

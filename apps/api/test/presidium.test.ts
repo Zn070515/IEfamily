@@ -110,6 +110,34 @@ test('presidium members edit layouts and verify any department', async () => {
   expect(members.body.find((x: any) => x.displayName === 'A1').username).toBe('a1');
 });
 
+test('the presidium unit cannot be joined by public registration or verification', async () => {
+  const registered = await request(app)
+    .post('/registrations')
+    .send({
+      username: 'unitreg',
+      displayName: '冒充主席团',
+      departmentCode: 'presidium',
+      password: 'password-123',
+    });
+  expect(registered.status).toBe(403);
+
+  const acc = await pool.query(
+    `INSERT INTO accounts (display_name, username, password_hash, kind, department_code)
+     VALUES ('待核验主席团', 'unitpending', $1, 'member', 'presidium') RETURNING id`,
+    [hashPassword('pass-unitpending')],
+  );
+  await pool.query(
+    `INSERT INTO memberships (account_id, department_code, status)
+     VALUES ($1, 'presidium', 'pending')`,
+    [acc.rows[0].id],
+  );
+  const verified = await request(app)
+    .post(`/accounts/${acc.rows[0].id}/verify`)
+    .set('authorization', `Bearer ${p1}`)
+    .send({});
+  expect(verified.status).toBe(403);
+});
+
 test('leaving the presidium revokes cross-department rights', async () => {
   await pool.query(
     `UPDATE memberships SET status = 'ended', ended_at = now()

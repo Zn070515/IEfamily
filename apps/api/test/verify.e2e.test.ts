@@ -80,11 +80,11 @@ test('self registration creates a pending membership with no access', async () =
     username: 'a3',
     displayName: 'A3 新人',
     departmentCode: 'dept-a',
-    password: 'pass-a3',
+    password: 'pass-a3-123',
   });
   expect(reg.status).toBe(201);
 
-  const token = await login('a3');
+  const token = await login('a3', 'pass-a3-123');
   const res = await request(app)
     .get('/work/dept-a')
     .set('authorization', `Bearer ${token}`);
