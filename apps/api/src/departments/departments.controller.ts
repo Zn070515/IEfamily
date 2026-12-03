@@ -23,7 +23,7 @@ export class DepartmentsController {
     const sameDept = Boolean(active && membership?.department_code === code);
 
     const r = await pool.query(
-      `SELECT a.id, a.display_name, a.username
+      `SELECT a.id, a.display_name, a.username, a.title
          FROM accounts a
          JOIN memberships m ON m.account_id = a.id
         WHERE m.department_code = $1 AND m.status = 'active'
@@ -35,6 +35,7 @@ export class DepartmentsController {
     return r.rows.map((x) => ({
       id: x.id,
       displayName: x.display_name,
+      title: x.title,
       username: sameDept ? x.username : undefined,
     }));
   }

@@ -1,7 +1,7 @@
 <view class="page">
   <view class="card">
     <view class="title">信息 e 家</view>
-    <view class="muted">预览环境 · 使用种子账号登录</view>
+    <view class="muted">预览环境 · 使用姓名登录，首次登录后请修改初始密码</view>
 
     <view class="field" style="margin-top: 32rpx;">
       <view class="label">用户名</view>
@@ -19,6 +19,6 @@
   </view>
 
   <view class="muted" style="text-align:center; margin-top: 24rpx;">
-    演示账号：a1 / a2 / a3 / b1 / p1 / alumni1 / observer1，密码 pass-用户名
+    还没有账号的现任或往届成员，请使用“申请加入”并由本部门现任成员核验。
   </view>
 </view>

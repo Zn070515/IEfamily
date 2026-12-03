@@ -89,6 +89,10 @@ Page({
     wx.navigateTo({ url: '/pages/projects/projects' });
   },
 
+  goPassword() {
+    wx.navigateTo({ url: '/pages/password/password' });
+  },
+
   goRegister() {
     wx.navigateTo({ url: '/pages/register/register' });
   },

@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
 import { pool, runMigrations } from '../db';
 import { hashPassword } from '../auth/password';
 import { config } from '../config';
@@ -72,6 +73,65 @@ async function main() {
              sort_hint = EXCLUDED.sort_hint`,
       [code, name, description, implemented, sortHint],
     );
+  }
+
+  const rosterFile = process.env.SEED_ROSTER_FILE;
+  if (rosterFile) {
+    const roster = JSON.parse(readFileSync(rosterFile, 'utf8')) as {
+      name: string;
+      dept: string;
+      title?: string;
+    }[];
+    const known = new Set(DEPARTMENTS.map(([code]) => code));
+    for (const entry of roster) {
+      if (!known.has(entry.dept)) throw new Error(`unknown dept: ${entry.dept}`);
+    }
+
+    if (process.env.SEED_REPLACE === '1') {
+      await pool.query(
+        'TRUNCATE tasks, project_participants, projects, work_items, department_layouts, audit_log CASCADE',
+      );
+      await pool.query('DELETE FROM memberships');
+      await pool.query("DELETE FROM accounts WHERE kind <> 'admin'");
+    }
+
+    const initialPassword = process.env.SEED_INITIAL_PASSWORD || 'xxtx123456';
+    let newMemberships = 0;
+    for (const entry of roster) {
+      const acc = await pool.query(
+        `INSERT INTO accounts (display_name, username, password_hash, kind, department_code, title)
+         VALUES ($1, $2, $3, 'member', $4, $5)
+         ON CONFLICT (username) DO UPDATE
+           SET display_name = EXCLUDED.display_name,
+               department_code = EXCLUDED.department_code,
+               title = EXCLUDED.title
+         RETURNING id`,
+        [entry.name, entry.name, hashPassword(initialPassword), entry.dept, entry.title || null],
+      );
+      const id = acc.rows[0].id;
+      const existing = await pool.query(
+        'SELECT 1 FROM memberships WHERE account_id = $1 LIMIT 1',
+        [id],
+      );
+      if (!existing.rowCount) {
+        await pool.query(
+          `INSERT INTO memberships (account_id, department_code, status, starts_at)
+           VALUES ($1, $2, 'active', now())`,
+          [id, entry.dept],
+        );
+        newMemberships += 1;
+      }
+    }
+
+    const counts = await pool.query(
+      `SELECT (SELECT count(*) FROM departments) AS departments,
+              (SELECT count(*) FROM accounts) AS accounts,
+              (SELECT count(*) FROM memberships) AS memberships`,
+    );
+    console.log('roster seed complete', counts.rows[0], 'new memberships', newMemberships);
+    console.log('initial password set from SEED_INITIAL_PASSWORD (not logged)');
+    await pool.end();
+    return;
   }
 
   for (const acc of ACCOUNTS) {

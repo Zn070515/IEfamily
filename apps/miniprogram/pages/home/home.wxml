@@ -9,6 +9,7 @@
     <view class="muted" style="margin-top: 8rpx;">
       {{deptName || '无部门'}} · {{me.username}}
     </view>
+    <view wx:if="{{me.title}}" class="muted">{{me.title}}</view>
     <view wx:if="{{statusText === '待核验'}}" class="muted" style="margin-top: 16rpx;">
       等待本部门现任成员核验。核验前不能访问成员资源。
     </view>
@@ -53,5 +54,6 @@
     <button wx:if="{{statusText === '未加入'}}" class="btn" bindtap="goRegister">申请加入</button>
   </view>
 
+  <button class="btn btn-ghost" bindtap="goPassword">修改密码</button>
   <button class="btn btn-ghost" bindtap="logout">退出登录</button>
 </view>

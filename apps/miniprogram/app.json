@@ -9,7 +9,8 @@
     "pages/workspace/workspace",
     "pages/layout/layout",
     "pages/projects/projects",
-    "pages/project/project"
+    "pages/project/project",
+    "pages/password/password"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

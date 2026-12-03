@@ -13,7 +13,7 @@ export class MembersController {
 
     const term = (q || '').trim();
     const r = await pool.query(
-      `SELECT a.id, a.display_name, a.username, d.name AS department_name
+      `SELECT a.id, a.display_name, a.username, a.title, d.name AS department_name
          FROM accounts a
          JOIN memberships m ON m.account_id = a.id
          LEFT JOIN departments d ON d.code = m.department_code
@@ -26,6 +26,7 @@ export class MembersController {
     return r.rows.map((x) => ({
       id: x.id,
       displayName: x.display_name,
+      title: x.title,
       departmentName: x.department_name,
     }));
   }

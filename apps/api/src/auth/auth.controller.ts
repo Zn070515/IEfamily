@@ -1,14 +1,20 @@
 import { Body, Controller, Get, Post, UnauthorizedException } from '@nestjs/common';
 import { z } from 'zod';
 import { pool } from '../db';
-import { verifyPassword } from './password';
+import { hashPassword, verifyPassword } from './password';
 import { signSession } from './session.service';
 import { Public } from './public.decorator';
 import { Current } from './current.decorator';
+import { writeAudit } from '../audit';
 
 const LoginBody = z.object({
   username: z.string().min(1),
   password: z.string().min(1),
+});
+
+const PasswordBody = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(6).max(128),
 });
 
 @Controller()
@@ -42,12 +48,31 @@ export class AuthController {
     };
   }
 
+  @Post('auth/password')
+  async changePassword(@Current() account: any, @Body() body: unknown) {
+    const parsed = PasswordBody.parse(body);
+
+    const r = await pool.query('SELECT password_hash FROM accounts WHERE id = $1', [account.id]);
+    if (!r.rows[0] || !verifyPassword(parsed.currentPassword, r.rows[0].password_hash)) {
+      throw new UnauthorizedException('current password is incorrect');
+    }
+
+    await pool.query('UPDATE accounts SET password_hash = $2 WHERE id = $1', [
+      account.id,
+      hashPassword(parsed.newPassword),
+    ]);
+    await writeAudit(account.id, 'PASSWORD_CHANGED', 'account', account.id);
+    return { ok: true };
+  }
+
   @Get('me')
   async me(@Current() account: any) {
     const m = await pool.query(
-      `SELECT department_code, status, ends_at
-         FROM memberships WHERE account_id = $1
-        ORDER BY created_at DESC LIMIT 1`,
+      `SELECT a.title, m.department_code, m.status, m.ends_at
+         FROM accounts a
+         LEFT JOIN memberships m ON m.account_id = a.id
+        WHERE a.id = $1
+        ORDER BY m.created_at DESC LIMIT 1`,
       [account.id],
     );
     const row = m.rows[0];
@@ -55,6 +80,7 @@ export class AuthController {
       id: account.id,
       username: account.username,
       displayName: account.displayName,
+      title: row?.title || null,
       kind: account.kind,
       departmentCode: account.departmentCode,
       membership: row
