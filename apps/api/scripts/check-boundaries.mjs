@@ -95,6 +95,47 @@ for (const file of files) {
   }
 }
 
+/**
+ * Table ownership. A context may write only its own tables; shared identity
+ * tables are readable read-models for every context.
+ */
+const OWNERSHIP = {
+  membership: ['accounts', 'memberships', 'account_openids', 'departments'],
+  social: ['connections', 'member_cards'],
+  collaboration: ['projects', 'project_participants', 'tasks', 'work_items'],
+  composition: ['department_layouts', 'modules'],
+  experience: ['game_rooms', 'game_players', 'game_answers'],
+  knowledge: ['assets', 'asset_versions', 'handover_packages'],
+};
+const SHARED_READ = new Set(['accounts', 'memberships', 'departments']);
+const ALL_TABLES = new Set([
+  ...Object.values(OWNERSHIP).flat(),
+  'audit_log',
+  'schema_migrations',
+]);
+
+for (const file of files) {
+  const rel = relative(root, file).split(sep).join('/');
+  const ctx = contextOf(rel);
+  if (!ctx) continue;
+  const contextName = ctx.split('/')[1];
+  const owned = new Set(OWNERSHIP[contextName] || []);
+  const text = readFileSync(file, 'utf8');
+
+  for (const m of text.matchAll(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+([a-z_]+)/gi)) {
+    const table = m[2];
+    if (ALL_TABLES.has(table) && !owned.has(table)) {
+      errors.push(`${rel}: writes foreign table ${table} (owned by another context)`);
+    }
+  }
+  for (const m of text.matchAll(/\b(?:FROM|JOIN)\s+([a-z_]+)/gi)) {
+    const table = m[1];
+    if (ALL_TABLES.has(table) && !owned.has(table) && !SHARED_READ.has(table)) {
+      errors.push(`${rel}: reads foreign table ${table} (use a context contract)`);
+    }
+  }
+}
+
 const migrationDir = join(root, 'migrations');
 const migrations = readdirSync(migrationDir)
   .filter((f) => f.endsWith('.sql'))

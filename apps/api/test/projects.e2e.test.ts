@@ -144,11 +144,23 @@ test('complete and retrospective, then writes are closed', async () => {
     .set('authorization', `Bearer ${a1}`)
     .send({ title: '收尾项目', description: '', mode: 'public' });
 
+  const earlyTask = await request(app)
+    .post(`/projects/${created.body.id}/tasks`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '结束前任务' });
+  expect(earlyTask.status).toBe(201);
+
   const done = await request(app)
     .post(`/projects/${created.body.id}/complete`)
     .set('authorization', `Bearer ${a1}`);
   expect(done.status).toBe(201);
   expect(done.body.status).toBe('completed');
+
+  const lateUpdate = await request(app)
+    .patch(`/projects/${created.body.id}/tasks/${earlyTask.body.id}`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ status: 'done' });
+  expect(lateUpdate.status).toBe(409);
 
   const retro = await request(app)
     .post(`/projects/${created.body.id}/retrospective`)

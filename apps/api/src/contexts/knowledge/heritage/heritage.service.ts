@@ -1,6 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { pool, withTx } from '../../../platform/db';
-import { readContext } from '../../membership/access';
 import type { SessionAccount } from '../../../platform/session-account';
 import { ProjectsAccessService } from '../../collaboration/projects/projects-access.service';
 
@@ -30,13 +29,12 @@ export class HeritageService {
   async createAsset(actor: SessionAccount, projectId: string, input: AssetInput) {
     await this.access.requireWrite(actor, projectId);
     const id = await withTx(async (c) => {
+      await this.access.lockActiveProject(c, projectId);
       const a = await c.query(
         `INSERT INTO assets (project_id, title, created_by)
-         SELECT $1, $2, $3 FROM projects WHERE id = $1 AND status = 'active'
-         RETURNING id`,
+         VALUES ($1, $2, $3) RETURNING id`,
         [projectId, input.title.trim(), actor.id],
       );
-      if (a.rowCount === 0) throw new ConflictException('project is not active');
       await c.query(
         `INSERT INTO asset_versions (asset_id, version, kind, content, note, created_by)
          VALUES ($1, 1, $2, $3, $4, $5)`,
@@ -91,13 +89,7 @@ export class HeritageService {
 
     await withTx(async (c) => {
       await c.query('SELECT id FROM assets WHERE id = $1 FOR UPDATE', [assetId]);
-      const project = await c.query(
-        'SELECT status FROM projects WHERE id = $1 FOR SHARE',
-        [asset.project_id],
-      );
-      if (project.rows[0]?.status !== 'active') {
-        throw new ConflictException('project is not active');
-      }
+      await this.access.lockActiveProject(c, asset.project_id);
       const next = await c.query(
         'SELECT COALESCE(max(version), 0) + 1 AS v FROM asset_versions WHERE asset_id = $1',
         [assetId],
@@ -176,45 +168,42 @@ export class HeritageService {
   }
 
   async listHandovers(actor: SessionAccount, projectId: string) {
-    await this.access.requireRead(actor, projectId);
+    const { project } = await this.access.requireRead(actor, projectId);
     const r = await pool.query(
-      `SELECT h.*, p.title AS project_title FROM handover_packages h
-         JOIN projects p ON p.id = h.project_id
-        WHERE h.project_id = $1 ORDER BY h.created_at DESC`,
+      'SELECT * FROM handover_packages WHERE project_id = $1 ORDER BY created_at DESC',
       [projectId],
     );
     const out = [];
-    for (const row of r.rows) out.push(await this.handoverDetail(row));
+    for (const row of r.rows) {
+      out.push(await this.handoverDetail({ ...row, project_title: project.title }));
+    }
     return out;
   }
 
   async listVisibleHandovers(actor: SessionAccount) {
-    const { active } = await readContext(actor);
+    // Project ownership stays in Collaboration; Knowledge only reads its own table.
+    const ids = await this.access.readableProjectIds(actor);
+    if (ids.length === 0) return [];
+
     const r = await pool.query(
-      `SELECT h.*, p.title AS project_title FROM handover_packages h
-         JOIN projects p ON p.id = h.project_id
-        WHERE p.mode = 'public'
-           OR ($2::boolean AND EXISTS (
-             SELECT 1 FROM project_participants pp
-              WHERE pp.project_id = p.id AND pp.account_id = $1
-           ))
-        ORDER BY h.created_at DESC
+      `SELECT * FROM handover_packages
+        WHERE project_id = ANY($1::uuid[])
+        ORDER BY created_at DESC
         LIMIT 50`,
-      [actor.id, active],
+      [ids],
     );
+    const titles = await this.access.projectTitles(ids);
     const out = [];
-    for (const row of r.rows) out.push(await this.handoverDetail(row));
+    for (const row of r.rows) {
+      out.push(await this.handoverDetail({ ...row, project_title: titles[row.project_id] }));
+    }
     return out;
   }
 
   async getHandover(actor: SessionAccount, id: string) {
-    const r = await pool.query(
-      `SELECT h.*, p.title AS project_title FROM handover_packages h
-         JOIN projects p ON p.id = h.project_id WHERE h.id = $1`,
-      [id],
-    );
+    const r = await pool.query('SELECT * FROM handover_packages WHERE id = $1', [id]);
     if (r.rowCount === 0) throw new NotFoundException('handover not found');
-    await this.access.requireRead(actor, r.rows[0].project_id);
-    return this.handoverDetail(r.rows[0]);
+    const { project } = await this.access.requireRead(actor, r.rows[0].project_id);
+    return this.handoverDetail({ ...r.rows[0], project_title: project.title });
   }
 }

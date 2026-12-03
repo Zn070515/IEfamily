@@ -444,6 +444,17 @@ migrations/  seed/
 
 **仍需处理（按评审优先级）**：SQL 层数据所有权门禁、可复用生命周期/契约 Harness、跨届接续授权与后继项目、共享业务锚点与跨域事件、日程/记忆、真实文件上传、模拟应用契约。预览环境仍建议补充备份任务与访问范围收紧。
 
+### E-21 统一生命周期、事务契约与数据所有权（2026-12-03）
+
+- **生命周期**：成员有效状态统一（`ends_at` 计算 + 后台过去时间落库为 ended）；项目写命令在锁内确认 active；游戏按 phase/round/deadline 校验；资产版本只追加。
+- **事务契约**：`withLockedProject` 统一项目写入口（锁行 + 复查状态/参与关系）；`lockActiveProject` 供 Knowledge 在自身事务内 share-lock 项目；任务更新在项目结束后返回 409；交接包允许在项目结束后创建。
+- **数据所有权**：新增表所有权清单，边界检查器同时扫描 TS import 与 SQL 写/读表名；跨域读通过契约（`ProjectsAccessService.readableProjectIds/projectTitles`），Knowledge 不再 JOIN `projects`。
+- 新增 ADR-0010 记录规则。
+
+验证：17 个测试文件 78 个用例通过；边界检查 58 个文件、10 个迁移（含所有权规则）通过；API 已部署。
+
+仍未覆盖：跨域事件/订阅契约、共享业务锚点、统一 Harness、跨届接续授权（后继项目/独立授权）。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。
