@@ -138,6 +138,7 @@ export class ProjectsService {
       })),
       canWrite: active && Boolean(role) && project.status === 'active',
       canManage: active && role === 'owner' && project.status === 'active',
+      canRetro: active && Boolean(role),
     };
   }
 

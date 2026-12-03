@@ -190,6 +190,25 @@ test('pending accounts cannot read a waiting room', async () => {
   await expect(games.state(a2, room.id)).rejects.toThrow(/pending|verified/);
 });
 
+test('state restores whether the player already answered the current round', async () => {
+  const a1 = await actorOf('a1');
+  const room = await games.create(a1);
+  await games.start(a1, room.id);
+
+  const before = await games.state(a1, room.id);
+  expect(before.myChoice).toBeNull();
+
+  await games.answer(a1, room.id, 1, 2);
+  const after = await games.state(a1, room.id);
+  expect(after.myChoice).toBe(2);
+  expect(after.answered).toBe(1);
+
+  await games.reveal(null, room.id);
+  await games.advance(room.id);
+  const nextRound = await games.state(a1, room.id);
+  expect(nextRound.myChoice).toBeNull();
+});
+
 test('pending accounts cannot create rooms', async () => {
   const a2 = await actorOf('a2');
   await expect(games.create(a2)).rejects.toThrow(/pending|verified/);

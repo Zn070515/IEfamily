@@ -108,7 +108,7 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     conn.roomId = state.roomId;
     const pub = await games.publicState(state.roomId);
     broadcast(state.roomId, { type: 'state', state: pub });
-    send(conn.ws, { type: 'state', state: pub, selfId: actor.id });
+    send(conn.ws, { type: 'state', state: await games.state(actor, state.roomId), selfId: actor.id });
     await ensureFlow(state.roomId);
   }
 
@@ -188,7 +188,7 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
         if (msg.type === 'state') {
           send(ws, {
             type: 'state',
-            state: await games.publicState(conn.roomId),
+            state: await games.state(actor, conn.roomId),
             selfId: actor.id,
           });
           return;

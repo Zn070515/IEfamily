@@ -33,6 +33,8 @@ Page({
     assigneeIndex: 0,
     newTitle: '',
     dueDate: '',
+    dependsOptions: ['无依赖'],
+    dependsIndex: 0,
     memberQuery: '',
     /** @type {MemberResult[]} */
     memberResults: [],
@@ -59,9 +61,16 @@ Page({
       api.request(`/projects/${this.data.id}/handovers`)
     ])
       .then(([project, assets, handovers]) => {
+        const tasks = project.tasks.map((task) => ({
+          ...task,
+          dependsTitle:
+            (project.tasks.find((x) => x.id === task.dependsOn) || {}).title || ''
+        }));
         this.setData({
           project,
-          tasks: project.tasks,
+          tasks,
+          dependsOptions: ['无依赖', ...tasks.map((t) => t.title)],
+          dependsIndex: 0,
           participants: project.participants,
           assets,
           handovers,
@@ -84,6 +93,9 @@ Page({
   onDueDate(e) {
     this.setData({ dueDate: e.detail.value });
   },
+  onDepends(e) {
+    this.setData({ dependsIndex: Number(e.detail.value) });
+  },
   onMemberQuery(e) {
     this.setData({ memberQuery: e.detail.value });
   },
@@ -92,7 +104,7 @@ Page({
   },
 
   addTask() {
-    const { newTitle, assigneeIndex, participants, dueDate } = this.data;
+    const { newTitle, assigneeIndex, participants, dueDate, dependsIndex, tasks } = this.data;
     if (!newTitle.trim()) {
       this.setData({ error: '请填写任务标题' });
       return;
@@ -105,10 +117,11 @@ Page({
         data: {
           title: newTitle.trim(),
           assigneeId: assignee ? assignee.id : null,
-          dueDate: dueDate || null
+          dueDate: dueDate || null,
+          dependsOn: dependsIndex > 0 ? tasks[dependsIndex - 1].id : null
         }
       })
-      .then(() => this.setData({ newTitle: '', dueDate: '', assigneeIndex: 0, saving: false }))
+      .then(() => this.setData({ newTitle: '', dueDate: '', assigneeIndex: 0, dependsIndex: 0, saving: false }))
       .then(() => this.load())
       .catch((err) => this.setData({ error: api.errorText(err), saving: false }));
   },

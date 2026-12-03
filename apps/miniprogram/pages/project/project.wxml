@@ -50,6 +50,9 @@
         <view class="muted" style="margin-top: 4rpx;">
           负责人：{{item.assigneeName || '未分配'}}{{item.dueDate ? ' · 截止 ' + item.dueDate : ''}}
         </view>
+        <view wx:if="{{item.dependsTitle}}" class="muted" style="margin-top: 2rpx;">
+          依赖：{{item.dependsTitle}}
+        </view>
         <view wx:if="{{canWrite}}" class="row" style="margin-top: 10rpx;">
           <button wx:if="{{item.status !== 'doing'}}" class="btn" style="margin:0; padding: 6rpx 20rpx; font-size: 22rpx;" data-task-id="{{item.id}}" data-status="doing" bindtap="setStatus">开始</button>
           <button wx:if="{{item.status !== 'done'}}" class="btn" style="margin:0 0 0 8rpx; padding: 6rpx 20rpx; font-size: 22rpx;" data-task-id="{{item.id}}" data-status="done" bindtap="setStatus">完成</button>
@@ -72,6 +75,12 @@
           <view class="label">截止日期</view>
           <picker mode="date" value="{{dueDate}}" bindchange="onDueDate">
             <view class="input">{{dueDate || '选择日期'}}</view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="label">依赖任务</view>
+          <picker mode="selector" range="{{dependsOptions}}" value="{{dependsIndex}}" bindchange="onDepends">
+            <view class="input">{{dependsOptions[dependsIndex]}}</view>
           </picker>
         </view>
         <button class="btn" loading="{{saving}}" bindtap="addTask">添加任务</button>
@@ -136,8 +145,16 @@
 
     <view class="card" wx:if="{{project.status === 'completed'}}">
       <view class="title" style="font-size: 30rpx;">复盘</view>
-      <textarea class="input" style="margin-top: 12rpx;" value="{{retroText}}" bindinput="onRetro" placeholder="记录经验与待改进项" />
-      <button class="btn" bindtap="saveRetro">保存复盘</button>
+      <textarea
+        class="input"
+        style="margin-top: 12rpx;"
+        value="{{retroText}}"
+        bindinput="onRetro"
+        disabled="{{!canRetro}}"
+        placeholder="{{canRetro ? '记录经验与待改进项' : '暂无复盘'}}"
+      />
+      <button wx:if="{{canRetro}}" class="btn" bindtap="saveRetro">保存复盘</button>
+      <view wx:else class="muted" style="margin-top: 8rpx;">仅现任项目参与者可以编辑复盘。</view>
     </view>
   </block>
 </view>

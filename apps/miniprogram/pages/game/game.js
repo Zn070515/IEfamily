@@ -16,6 +16,8 @@ Page({
     scores: [],
     finished: false,
     answeredLocal: false,
+    deadline: 0,
+    remaining: 0,
     connected: false,
     retries: 0,
     error: ''
@@ -28,7 +30,30 @@ Page({
 
   onUnload() {
     this.closed = true;
+    this.clearCountdown();
     this.closeSocket();
+  },
+
+  clearCountdown() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  },
+
+  startCountdown() {
+    this.clearCountdown();
+    if (this.data.phase !== 'answering' || !this.data.deadline) {
+      this.setData({ remaining: 0 });
+      return;
+    }
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((this.data.deadline - Date.now()) / 1000));
+      this.setData({ remaining });
+      if (remaining <= 0) this.clearCountdown();
+    };
+    tick();
+    this.timer = setInterval(tick, 1000);
   },
 
   closeSocket() {
@@ -105,6 +130,13 @@ Page({
         }))
       : [];
 
+    const answeredLocal =
+      state.myChoice !== undefined && state.myChoice !== null
+        ? true
+        : state.myChoice === null
+          ? false
+          : this.data.answeredLocal;
+
     this.setData({
       roomId: state.roomId,
       hostId: state.hostId,
@@ -113,8 +145,12 @@ Page({
       question: state.question || null,
       options,
       total: (state.players || []).length,
-      finished: state.status === 'finished'
+      finished: state.status === 'finished',
+      answeredLocal,
+      answered: state.answered !== undefined ? state.answered : this.data.answered,
+      deadline: state.answerDeadline ? new Date(state.answerDeadline).getTime() : 0
     });
+    this.startCountdown();
 
     if (state.lastResult && state.phase !== 'answering') {
       this.applyResult(state.lastResult, state.status === 'finished', null);
@@ -123,6 +159,7 @@ Page({
 
   applyResult(result, finished, scores) {
     if (!result) return;
+    this.clearCountdown();
     const options = (this.data.options.length ? this.data.options : []).map((o) => ({
       ...o,
       count: result.counts ? result.counts[o.index] || 0 : 0,

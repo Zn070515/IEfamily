@@ -74,7 +74,25 @@ export class GamesService {
     if (!isPlayer && state.status !== 'waiting') {
       throw new ForbiddenException('not a player in this room');
     }
-    return { ...state, isHost: state.hostId === actor.id };
+    const personal = await this.personalRound(actor, state.roomId, state.round);
+    return { ...state, isHost: state.hostId === actor.id, ...personal };
+  }
+
+  /** Per-actor round state: whether they answered and how many have. */
+  private async personalRound(actor: SessionAccount, roomId: string, round: number) {
+    if (round < 1) return { myChoice: null, answered: 0 };
+    const mine = await pool.query(
+      'SELECT choice FROM game_answers WHERE room_id = $1 AND round = $2 AND account_id = $3',
+      [roomId, round, actor.id],
+    );
+    const count = await pool.query(
+      'SELECT count(*)::int AS n FROM game_answers WHERE room_id = $1 AND round = $2',
+      [roomId, round],
+    );
+    return {
+      myChoice: mine.rows[0] ? Number(mine.rows[0].choice) : null,
+      answered: count.rows[0].n,
+    };
   }
 
   async publicState(roomId: string) {

@@ -162,6 +162,18 @@ test('complete and retrospective, then writes are closed', async () => {
     .send({ status: 'done' });
   expect(lateUpdate.status).toBe(409);
 
+  const participantView = await request(app)
+    .get(`/projects/${created.body.id}`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(participantView.body.canWrite).toBe(false);
+  expect(participantView.body.canRetro).toBe(true);
+
+  const b1 = await login('b1');
+  const outsiderView = await request(app)
+    .get(`/projects/${created.body.id}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(outsiderView.body.canRetro).toBe(false);
+
   const retro = await request(app)
     .post(`/projects/${created.body.id}/retrospective`)
     .set('authorization', `Bearer ${a1}`)
