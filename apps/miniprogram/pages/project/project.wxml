@@ -40,6 +40,12 @@
     <view class="card">
       <view class="title" style="font-size: 30rpx;">任务</view>
       <view wx:if="{{tasks.length === 0}}" class="muted" style="margin-top: 12rpx;">还没有任务</view>
+      <button
+        wx:if="{{project.taskTotal > tasks.length}}"
+        class="btn btn-ghost"
+        style="margin-top: 10rpx;"
+        bindtap="loadMoreTasks"
+      >加载更多任务（{{tasks.length}}/{{project.taskTotal}}）</button>
       <view class="item" wx:for="{{tasks}}" wx:key="id">
         <view class="row">
           <view>{{item.title}}</view>

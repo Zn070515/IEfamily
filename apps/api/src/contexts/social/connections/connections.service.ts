@@ -103,7 +103,7 @@ export class ConnectionsService {
          LEFT JOIN memberships m ON m.account_id = a.id
          LEFT JOIN departments d ON d.code = m.department_code
         WHERE c.${column} = $1
-        ORDER BY c.created_at DESC
+        ORDER BY c.created_at DESC, c.id DESC
         LIMIT $2 OFFSET $3`,
       [actor.id, page.limit, page.offset],
     );
@@ -164,6 +164,13 @@ export class ConnectionsService {
     if (startsAt.getTime() <= Date.now()) {
       throw new ConflictException('slot must be in the future');
     }
+    const confirmed = await pool.query(
+      `SELECT 1 FROM connection_slots WHERE connection_id = $1 AND status = 'confirmed'`,
+      [connectionId],
+    );
+    if ((confirmed.rowCount ?? 0) > 0) {
+      throw new ConflictException('a time is already confirmed; rescheduling is not supported yet');
+    }
     const r = await pool.query(
       `INSERT INTO connection_slots (connection_id, proposed_by, starts_at, minutes)
        VALUES ($1, $2, $3, $4)
@@ -216,10 +223,14 @@ export class ConnectionsService {
         throw new ConflictException('connection is not active');
       }
       const slot = await c.query(
-        'SELECT id, proposed_by, status FROM connection_slots WHERE id = $1 AND connection_id = $2',
+        `SELECT id, proposed_by, status, starts_at
+           FROM connection_slots WHERE id = $1 AND connection_id = $2`,
         [slotId, connectionId],
       );
       if (slot.rowCount === 0) throw new NotFoundException('slot not found');
+      if (new Date(slot.rows[0].starts_at).getTime() <= Date.now()) {
+        throw new ConflictException('slot has expired');
+      }
       // Confirmation is the counterpart's consent; a proposer cannot accept
       // their own offer on the other participant's behalf.
       if (slot.rows[0].proposed_by === actor.id) {

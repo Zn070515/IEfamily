@@ -1,6 +1,6 @@
 import { ConflictException, HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { z } from 'zod';
-import { pool } from '../../../platform/db';
+import { pool, withTx } from '../../../platform/db';
 import { hashPassword, verifyPassword } from './password';
 import { signSession } from './session.service';
 import { writeAudit } from '../../../platform/audit';
@@ -140,24 +140,39 @@ export class AuthService {
     const throttleKey = `password:${account.id}`;
     this.checkThrottle(throttleKey);
 
-    const r = await pool.query('SELECT password_hash FROM accounts WHERE id = $1', [account.id]);
-    if (!r.rows[0] || !verifyPassword(parsed.currentPassword, r.rows[0].password_hash)) {
-      this.recordFailure(throttleKey);
-      throw new UnauthorizedException('current password is incorrect');
+    // Password, token_version and audit commit together. The row lock also
+    // serializes two concurrent changes so the later one cannot silently
+    // overwrite a password that was just set.
+    let updated: { token_version: number; kind: string };
+    try {
+      updated = await withTx(async (c) => {
+        const r = await c.query('SELECT password_hash FROM accounts WHERE id = $1 FOR UPDATE', [
+          account.id,
+        ]);
+        if (!r.rows[0] || !verifyPassword(parsed.currentPassword, r.rows[0].password_hash)) {
+          throw new UnauthorizedException('current password is incorrect');
+        }
+        const u = await c.query(
+          `UPDATE accounts SET password_hash = $2, token_version = token_version + 1
+            WHERE id = $1 RETURNING token_version, kind`,
+          [account.id, hashPassword(parsed.newPassword)],
+        );
+        await writeAudit(account.id, 'PASSWORD_CHANGED', 'account', account.id, {}, c);
+        return u.rows[0];
+      });
+    } catch (e) {
+      if (e instanceof UnauthorizedException) this.recordFailure(throttleKey);
+      throw e;
     }
     this.clearFailures(throttleKey);
 
-    const updated = await pool.query(
-      `UPDATE accounts SET password_hash = $2, token_version = token_version + 1
-        WHERE id = $1 RETURNING token_version, kind`,
-      [account.id, hashPassword(parsed.newPassword)],
-    );
-    await writeAudit(account.id, 'PASSWORD_CHANGED', 'account', account.id);
+    // Only after a successful commit: sockets are push-based and cannot see
+    // the rolled-back transaction.
     emitSessionRevoked(account.id);
     const token = await signSession({
       sub: account.id,
-      kind: updated.rows[0].kind,
-      ver: updated.rows[0].token_version,
+      kind: updated.kind as 'member' | 'observer' | 'admin',
+      ver: updated.token_version,
     });
     return { ok: true, token };
   }

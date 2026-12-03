@@ -201,6 +201,40 @@ test('message floods are closed with a rate-limit code', async () => {
   expect(code).toBe(4429);
 });
 
+test('an expired token is closed on broadcast without sending a command', async () => {
+  const a1 = await login('a1');
+  const b = await pool.query("SELECT id, token_version FROM accounts WHERE username = 'b1'");
+  const key = new TextEncoder().encode(config.sessionSecret);
+
+  const room = await createRoom(a1);
+  const host = connect(a1, room.code);
+  await host.opened;
+  await host.next('hello');
+  await host.next('state');
+
+  const shortLived = await new SignJWT({
+    kind: 'member',
+    ver: b.rows[0].token_version,
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(b.rows[0].id)
+    .setIssuedAt()
+    .setExpirationTime('3s')
+    .sign(key);
+
+  const guest = connect(shortLived, room.code);
+  await guest.opened;
+  await guest.next('hello');
+  await guest.next('state');
+
+  await sleep(3200);
+  host.send({ type: 'start' });
+
+  const code = await Promise.race([guest.closed, sleep(3000).then(() => -1)]);
+  expect(code).toBe(4401);
+  host.close();
+});
+
 test('a password change closes an open connection without waiting for a command', async () => {
   const b1 = await login('b1');
   const conn = connect(b1);

@@ -65,7 +65,7 @@ export class MembersService {
                  SELECT 1 FROM unnest(COALESCE(c.skills, '{}'::text[])) skill
                   WHERE skill ILIKE '%' || $1 || '%'
                ))
-        ORDER BY d.name, a.display_name
+        ORDER BY d.name, a.display_name, a.id
         LIMIT $2 OFFSET $3`,
       [escapeLike(term), page.limit, page.offset],
     );

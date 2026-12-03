@@ -74,7 +74,7 @@ export class ProjectsService {
                 SELECT 1 FROM project_participants pp
                  WHERE pp.project_id = p.id AND pp.account_id = $1
               ))
-        ORDER BY p.created_at DESC
+        ORDER BY p.created_at DESC, p.id DESC
         LIMIT $3 OFFSET $4`,
       [actor.id, active, page.limit, page.offset],
     );

@@ -106,3 +106,56 @@ test('a pending account with audit history is kept for manual review', async () 
   expect(stillThere.rowCount).toBe(1);
   expect(stillThere.rows[0].status).toBe('pending');
 });
+
+test('retention respects finished_at, memories and in-progress rooms', async () => {
+  const a1 = (await pool.query("SELECT id FROM accounts WHERE username = 'a1'")).rows[0].id;
+
+  // Created long ago but finished recently: keep for the full retention window.
+  await pool.query(
+    `INSERT INTO game_rooms (code, host_id, status, phase, round, question_indexes, created_at, finished_at)
+     VALUES ('OLDFIN', $1, 'finished', 'finished', 5, '{0,1,2,3,4}',
+             now() - interval '100 days', now() - interval '1 day')`,
+    [a1],
+  );
+
+  // Finished long ago but referenced by a memory: keep provenance.
+  const oldMemRoom = await pool.query(
+    `INSERT INTO game_rooms (code, host_id, status, phase, round, question_indexes, created_at, finished_at)
+     VALUES ('OLDMEM', $1, 'finished', 'finished', 5, '{0,1,2,3,4}',
+             now() - interval '40 days', now() - interval '40 days') RETURNING id`,
+    [a1],
+  );
+  await pool.query(
+    `INSERT INTO memories (kind, source_type, source_id, title, occurred_at, created_by)
+     VALUES ('game', 'game_room', $1, '保留来源', now() - interval '40 days', $2)`,
+    [oldMemRoom.rows[0].id, a1],
+  );
+
+  // A room still playing must not be selected at all.
+  const playing = await pool.query(
+    `INSERT INTO game_rooms (code, host_id, status, phase, round, question_indexes, created_at)
+     VALUES ('OLDPLAY', $1, 'playing', 'answering', 1, '{0}', now() - interval '100 days')
+     RETURNING id`,
+    [a1],
+  );
+
+  execFileSync(process.execPath, ['scripts/retention.mjs'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      AUDIT_RETENTION_DAYS: '365',
+      GAME_RETENTION_DAYS: '30',
+      PENDING_RETENTION_DAYS: '90',
+    },
+    stdio: 'pipe',
+  });
+
+  const rooms = await pool.query(
+    "SELECT code FROM game_rooms WHERE code IN ('OLDFIN','OLDMEM','OLDPLAY') ORDER BY code",
+  );
+  expect(rooms.rows.map((x: any) => x.code)).toEqual(['OLDFIN', 'OLDMEM', 'OLDPLAY']);
+  const playingStill = await pool.query('SELECT 1 FROM game_rooms WHERE id = $1', [
+    playing.rows[0].id,
+  ]);
+  expect(playingStill.rowCount).toBe(1);
+});

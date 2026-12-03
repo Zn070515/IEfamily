@@ -97,7 +97,7 @@ export class HeritageService {
     await this.access.requireRead(actor, projectId);
     const assets = await pool.query(
       `SELECT id, title, created_by, created_at FROM assets
-        WHERE project_id = $1 ORDER BY created_at LIMIT $2 OFFSET $3`,
+        WHERE project_id = $1 ORDER BY created_at, id LIMIT $2 OFFSET $3`,
       [projectId, page.limit, page.offset],
     );
     const out = [];
@@ -495,7 +495,7 @@ export class HeritageService {
     await this.access.requireRead(actor, projectId);
     const r = await pool.query(
       `SELECT * FROM handover_packages WHERE project_id = $1
-        ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+        ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
       [projectId, page.limit, page.offset],
     );
     const out = [];
@@ -517,7 +517,7 @@ export class HeritageService {
       `SELECT * FROM handover_packages
         WHERE project_id = ANY($1::uuid[])
            OR ($2::text IS NOT NULL AND successor_department_code = $2)
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $3 OFFSET $4`,
       [ids, dept, page.limit, page.offset],
     );

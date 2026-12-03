@@ -43,33 +43,66 @@ async function pruneAudit() {
   return removed;
 }
 
+const GAME_CLEANUP_FILTER = `
+  ((status = 'finished' AND COALESCE(finished_at, created_at) < $1)
+   OR (status = 'waiting' AND created_at < $1))
+  AND NOT EXISTS (
+    SELECT 1 FROM memories m
+     WHERE m.source_type = 'game_room' AND m.source_id = game_rooms.id
+  )`;
+
 async function pruneGames() {
   const at = await cutoff(gameDays);
-  let removed = 0;
-  for (;;) {
-    const rooms = await pool.query(
-      `SELECT id FROM game_rooms
-        WHERE status IN ('finished', 'waiting') AND created_at < $1
-        LIMIT 200`,
+  if (dryRun) {
+    const r = await pool.query(
+      `SELECT count(*)::int AS n FROM game_rooms WHERE ${GAME_CLEANUP_FILTER}`,
       [at],
     );
-    if (rooms.rowCount === 0) break;
-    const ids = rooms.rows.map((x) => x.id);
-    if (dryRun) {
-      removed += ids.length;
-      break;
-    }
-    await pool.query('BEGIN');
+    return r.rows[0].n;
+  }
+
+  let removed = 0;
+  for (;;) {
+    const client = await pool.connect();
     try {
-      await pool.query('DELETE FROM game_answers WHERE room_id = ANY($1::uuid[])', [ids]);
-      await pool.query('DELETE FROM game_players WHERE room_id = ANY($1::uuid[])', [ids]);
-      const r = await pool.query('DELETE FROM game_rooms WHERE id = ANY($1::uuid[])', [ids]);
-      await pool.query('COMMIT');
+      await client.query('BEGIN');
+      // Lock selected rooms inside the transaction and re-check the lifecycle
+      // predicate. A room that starts playing or gains a memory between
+      // selection and deletion is not removed.
+      const rooms = await client.query(
+        `SELECT id FROM game_rooms
+          WHERE ${GAME_CLEANUP_FILTER}
+          ORDER BY id
+          LIMIT 200
+          FOR UPDATE SKIP LOCKED`,
+        [at],
+      );
+      if (rooms.rowCount === 0) {
+        await client.query('ROLLBACK');
+        client.release();
+        break;
+      }
+      const ids = rooms.rows.map((x) => x.id);
+      await client.query('DELETE FROM game_answers WHERE room_id = ANY($1::uuid[])', [ids]);
+      await client.query('DELETE FROM game_players WHERE room_id = ANY($1::uuid[])', [ids]);
+      const r = await client.query(
+        `DELETE FROM game_rooms
+          WHERE id = ANY($2::uuid[])
+            AND ${GAME_CLEANUP_FILTER}`,
+        [at, ids],
+      );
+      await client.query('COMMIT');
       removed += r.rowCount;
+      if (rooms.rowCount < 200) {
+        client.release();
+        break;
+      }
     } catch (e) {
-      await pool.query('ROLLBACK');
+      await client.query('ROLLBACK').catch(() => {});
+      client.release();
       throw e;
     }
+    client.release();
   }
   return removed;
 }

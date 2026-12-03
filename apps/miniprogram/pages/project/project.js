@@ -92,6 +92,27 @@ Page({
       .catch((err) => this.setData({ error: api.errorText(err), loading: false }));
   },
 
+  loadMoreTasks() {
+    const { id, project, tasks } = this.data;
+    if (!project || tasks.length >= project.taskTotal) return;
+    api
+      .request(`/projects/${id}?limit=200&offset=${tasks.length}`)
+      .then((next) => {
+        const merged = tasks.concat(next.tasks).map((task) => ({
+          ...task,
+          dependsTitle:
+            (tasks.concat(next.tasks).find((x) => x.id === task.dependsOn) || {}).title || ''
+        }));
+        this.setData({
+          project: { ...project, tasks: merged, taskTotal: next.taskTotal },
+          tasks: merged,
+          dependsOptions: ['无依赖', ...merged.map((t) => t.title)],
+          dependsIndex: 0
+        });
+      })
+      .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
+  },
+
   onNewTitle(e) {
     this.setData({ newTitle: e.detail.value });
   },

@@ -11,6 +11,7 @@ Page({
     time: '19:00',
     minutesIndex: 1,
     minuteOptions: [30, 60, 90, 120],
+    confirmed: false,
     loading: true,
     saving: false,
     error: ''
@@ -42,6 +43,7 @@ Page({
             }),
             statusText: labels[slot.status] || slot.status
           })),
+          confirmed: slots.some((slot) => slot.status === 'confirmed'),
           loading: false
         });
       })

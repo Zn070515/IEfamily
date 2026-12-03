@@ -2,54 +2,73 @@ import { expect } from 'vitest';
 import request from 'supertest';
 import type { ConsumerFixture, ConsumerName } from './consumer-fixture';
 
-type Probe = (fx: ConsumerFixture, token: string) => Promise<boolean>;
+/** Structured observation so a 500 cannot masquerade as a correct denial. */
+export type Observation = {
+  status: number;
+  hasFact: boolean;
+  text: string;
+};
 
-async function get(server: any, token: string, path: string) {
-  return request(server).get(path).set('authorization', `Bearer ${token}`);
+type Probe = (fx: ConsumerFixture, token: string) => Promise<Observation>;
+
+async function get(server: any, token: string, path: string): Promise<Observation> {
+  const r = await request(server).get(path).set('authorization', `Bearer ${token}`);
+  return {
+    status: r.status,
+    hasFact: false,
+    text: JSON.stringify(r.body ?? ''),
+  };
 }
 
-/**
- * Every aggregation entry point that exposes project-owned facts. A consumer
- * is "visible" only when the API returns the fact, not merely a 200 shell.
- */
+function withFact(obs: Observation, hasFact: boolean): Observation {
+  return { ...obs, hasFact: obs.status === 200 && hasFact };
+}
+
 export const CONSUMERS: Record<ConsumerName, Probe> = {
-  project: async (fx, token) => (await get(fx.server, token, `/projects/${fx.projectId}`)).status === 200,
-  assets: async (fx, token) =>
-    (await get(fx.server, token, `/projects/${fx.projectId}/assets`)).status === 200,
-  file: async (fx, token) => (await get(fx.server, token, `/files/${fx.fileId}`)).status === 200,
-  handover: async (fx, token) =>
-    (await get(fx.server, token, `/handovers/${fx.handoverId}`)).status === 200,
+  project: async (fx, token) => {
+    const obs = await get(fx.server, token, `/projects/${fx.projectId}`);
+    return withFact(obs, obs.text.includes(fx.projectId));
+  },
+  assets: async (fx, token) => {
+    const obs = await get(fx.server, token, `/projects/${fx.projectId}/assets`);
+    return withFact(obs, obs.text.includes(fx.assetId));
+  },
+  file: async (fx, token) => {
+    const obs = await get(fx.server, token, `/files/${fx.fileId}`);
+    return withFact(obs, true);
+  },
+  handover: async (fx, token) => {
+    const obs = await get(fx.server, token, `/handovers/${fx.handoverId}`);
+    return withFact(obs, obs.text.includes(fx.handoverId));
+  },
   anchor: async (fx, token) => {
-    const r = await get(fx.server, token, `/anchors/${fx.anchorId}`);
-    return (
-      r.status === 200 &&
-      JSON.stringify(r.body).includes(fx.projectId) &&
-      r.body.links.length > 0
-    );
+    const obs = await get(fx.server, token, `/anchors/${fx.anchorId}`);
+    return withFact(obs, obs.text.includes(fx.projectId));
   },
   schedule: async (fx, token) => {
-    const r = await get(fx.server, token, '/schedule/me');
-    return r.status === 200 && JSON.stringify(r.body).includes(fx.taskTitle);
+    const obs = await get(fx.server, token, '/schedule/me');
+    return withFact(obs, obs.text.includes(fx.taskTitle));
   },
   inbox: async (fx, token) => {
-    const r = await get(fx.server, token, '/inbox/me');
-    return r.status === 200 && JSON.stringify(r.body).includes(fx.taskTitle);
+    const obs = await get(fx.server, token, '/inbox/me');
+    return withFact(obs, obs.text.includes(fx.taskTitle));
   },
   search: async (fx, token) => {
-    const r = await get(fx.server, token, '/search?q=' + encodeURIComponent('契约内部项目'));
-    return (
-      r.status === 200 &&
-      r.body.some((x: any) => x.type === 'project' && x.id === fx.projectId)
+    const obs = await get(
+      fx.server,
+      token,
+      '/search?q=' + encodeURIComponent('契约内部项目'),
     );
+    return withFact(obs, obs.text.includes(fx.projectId));
   },
 };
 
 export type ConsumerMatrix = Record<ConsumerName, boolean>;
 
 /**
- * The contract harness: given a token and the expected visibility of each
- * consumer, assert the whole matrix. A new consumer is added once to
- * CONSUMERS and every scenario gains its assertion automatically.
+ * The harness distinguishes ALLOW (200 with the fact), DENY/ABSENT (403/404 or
+ * 200 without the fact) and ERROR (5xx/401 or a leak of identifiers) instead of
+ * treating every non-200 as a correct denial.
  */
 export async function assertConsumerMatrix(
   fx: ConsumerFixture,
@@ -61,7 +80,17 @@ export async function assertConsumerMatrix(
     Object.keys(CONSUMERS).sort(),
   );
   for (const [name, probe] of Object.entries(CONSUMERS)) {
-    const visible = await probe(fx, token);
-    expect(visible, `${label}: ${name} visibility`).toBe(expected[name as ConsumerName]);
+    const obs = await probe(fx, token);
+    const want = expected[name as ConsumerName];
+    if (want) {
+      expect(obs.status, `${label}: ${name} status`).toBe(200);
+      expect(obs.hasFact, `${label}: ${name} fact`).toBe(true);
+    } else {
+      expect(obs.status, `${label}: ${name} must not error`).toBeLessThan(500);
+      expect(obs.status, `${label}: ${name} must not be unauthenticated`).not.toBe(401);
+      expect(obs.hasFact, `${label}: ${name} leaked fact`).toBe(false);
+      expect(obs.text, `${label}: ${name} leaked project id`).not.toContain(fx.projectId);
+      expect(obs.text, `${label}: ${name} leaked task title`).not.toContain(fx.taskTitle);
+    }
   }
 }

@@ -9,6 +9,8 @@ type Conn = {
   ws: WebSocket;
   accountId: string;
   token: string;
+  tokenVersion: number;
+  expiresAt: number;
   roomId: string | null;
 };
 
@@ -18,6 +20,7 @@ const BETWEEN_ROUNDS_MS = Number(process.env.GAME_BETWEEN_ROUNDS_MS || 3000);
 const WS_MAX_PAYLOAD = Number(process.env.WS_MAX_PAYLOAD_BYTES || 16 * 1024);
 const WS_MAX_MESSAGES = Number(process.env.WS_MESSAGES_PER_10S || 60);
 const WS_MAX_CONNECTIONS = Number(process.env.WS_MAX_CONNECTIONS || 5);
+const WS_SWEEP_MS = Number(process.env.WS_SWEEP_MS || 30000);
 
 export function attachGameServer(server: any, games: GamesService) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD });
@@ -49,9 +52,11 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
   /** roomId -> generation token + timer. Only the owning generation may fire. */
   const timers = new Map<string, { token: number; timeout: NodeJS.Timeout }>();
   let timerSeq = 0;
+  let sweeper: NodeJS.Timeout | null = null;
 
   const dispose = () => {
     unsubscribe();
+    if (sweeper) clearInterval(sweeper);
     for (const entry of timers.values()) clearTimeout(entry.timeout);
     timers.clear();
     for (const ws of conns.keys()) {
@@ -64,14 +69,52 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
   };
   wss.on('close', dispose);
 
+  // Close sockets whose JWT expired or whose token_version was changed by
+  // another process (rotation script, admin tooling). Broadcasts check expiry
+  // too, so an idle room does not depend on this sweep alone.
+  sweeper = setInterval(async () => {
+    const now = Date.now();
+    const versions = new Map<string, number>();
+    for (const [ws, conn] of conns) {
+      if (conn.expiresAt && conn.expiresAt <= now) {
+        ws.close(4401, 'session expired');
+        continue;
+      }
+      versions.set(conn.accountId, conn.tokenVersion);
+    }
+    if (versions.size === 0) return;
+    try {
+      const r = await pool.query(
+        'SELECT id, token_version FROM accounts WHERE id = ANY($1::uuid[])',
+        [[...versions.keys()]],
+      );
+      const current = new Map(r.rows.map((x) => [x.id, x.token_version]));
+      for (const [ws, conn] of conns) {
+        const expected = versions.get(conn.accountId);
+        if (expected === undefined) continue;
+        if ((current.get(conn.accountId) ?? -1) !== expected) {
+          ws.close(4401, 'session revoked');
+        }
+      }
+    } catch {
+      // A transient DB error must not take the gateway down; next sweep retries.
+    }
+  }, WS_SWEEP_MS);
+  sweeper.unref?.();
+
   function send(ws: WebSocket, payload: object) {
     if (ws.readyState === 1) ws.send(JSON.stringify(payload));
   }
 
   function broadcast(roomId: string, payload: object, except?: WebSocket) {
     const text = JSON.stringify(payload);
+    const now = Date.now();
     for (const [ws, conn] of conns) {
       if (ws === except) continue;
+      if (conn.expiresAt && conn.expiresAt <= now) {
+        ws.close(4401, 'session expired');
+        continue;
+      }
       if (conn.roomId === roomId && ws.readyState === 1) ws.send(text);
     }
   }
@@ -211,7 +254,14 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
       // Oversized frames and abrupt disconnects are handled by close events.
     });
 
-    const conn: Conn = { ws, accountId: actor.id, token, roomId: null };
+    const conn: Conn = {
+      ws,
+      accountId: actor.id,
+      token,
+      tokenVersion: Number(payload.ver ?? 0),
+      expiresAt: payload.exp ? payload.exp * 1000 : 0,
+      roomId: null,
+    };
     conns.set(ws, conn);
     send(ws, { type: 'hello', selfId: actor.id });
 

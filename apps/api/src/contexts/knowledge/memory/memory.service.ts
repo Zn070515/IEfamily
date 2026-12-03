@@ -103,7 +103,7 @@ export class MemoryService {
     const r = await pool.query(
       `SELECT m.id FROM memories m
          JOIN memory_participants me ON me.memory_id = m.id AND me.account_id = $1
-        ORDER BY m.occurred_at DESC
+        ORDER BY m.occurred_at DESC, m.id DESC
         LIMIT $2 OFFSET $3`,
       [actor.id, page.limit, page.offset],
     );

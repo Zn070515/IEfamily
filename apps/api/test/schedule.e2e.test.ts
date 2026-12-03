@@ -111,6 +111,36 @@ test('the proposer cannot confirm their own slot', async () => {
   expect(list.body.find((s: any) => s.id === slot.body.id).mine).toBe(true);
 });
 
+test('a confirmed connection rejects new proposals and expired slots cannot be confirmed', async () => {
+  const { id, a1, b1 } = await acceptedConnection();
+  const s1 = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ startsAt: new Date(Date.now() + 3600_000).toISOString(), minutes: 30 });
+  const confirmed = await request(app)
+    .post(`/connections/${id}/slots/${s1.body.id}/confirm`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(confirmed.status).toBe(201);
+
+  const extra = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({ startsAt: new Date(Date.now() + 7200_000).toISOString(), minutes: 30 });
+  expect(extra.status).toBe(409);
+
+  const fresh = await acceptedConnection();
+  const a1Id = (await pool.query("SELECT id FROM accounts WHERE username = 'a1'")).rows[0].id;
+  const expired = await pool.query(
+    `INSERT INTO connection_slots (connection_id, proposed_by, starts_at, status)
+     VALUES ($1, $2, now() - interval '1 hour', 'proposed') RETURNING id`,
+    [fresh.id, a1Id],
+  );
+  const late = await request(app)
+    .post(`/connections/${fresh.id}/slots/${expired.rows[0].id}/confirm`)
+    .set('authorization', `Bearer ${fresh.b1}`);
+  expect(late.status).toBe(409);
+});
+
 test('a second confirmation cannot create a second confirmed time', async () => {
   const { id, a1, b1 } = await acceptedConnection();
   const first = new Date(Date.now() + 96 * 3600 * 1000).toISOString();

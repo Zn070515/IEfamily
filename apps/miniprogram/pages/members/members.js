@@ -33,6 +33,8 @@ Page({
   search(reset) {
     const offset = reset ? 0 : this.data.offset;
     if (!reset && (!this.data.hasMore || this.data.loadingMore)) return;
+    const seq = (this.searchSeq || 0) + 1;
+    this.searchSeq = seq;
     this.setData(
       reset ? { loading: true, error: '' } : { loadingMore: true, error: '' },
     );
@@ -41,6 +43,7 @@ Page({
         `/members?q=${encodeURIComponent(this.data.q.trim())}&limit=50&offset=${offset}`,
       )
       .then((page) => {
+        if (seq !== this.searchSeq) return;
         this.setData({
           members: reset ? page : this.data.members.concat(page),
           offset: offset + page.length,
@@ -49,9 +52,10 @@ Page({
           loadingMore: false
         });
       })
-      .catch((err) =>
-        this.setData({ error: api.errorText(err), loading: false, loadingMore: false }),
-      );
+      .catch((err) => {
+        if (seq !== this.searchSeq) return;
+        this.setData({ error: api.errorText(err), loading: false, loadingMore: false });
+      });
   },
 
   open(e) {

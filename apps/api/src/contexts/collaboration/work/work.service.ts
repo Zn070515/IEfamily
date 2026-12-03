@@ -19,7 +19,7 @@ export class WorkService {
       `SELECT id, department_code, title, visibility, created_by, created_at
          FROM work_items
         WHERE department_code = $1 AND ($2 OR visibility = 'normal')
-        ORDER BY created_at
+        ORDER BY created_at, id
         LIMIT $3 OFFSET $4`,
       [departmentCode, canReadInternal, page.limit, page.offset],
     );

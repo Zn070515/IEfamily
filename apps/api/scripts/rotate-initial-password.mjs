@@ -45,19 +45,41 @@ try {
   console.log(`accounts still using the old password: ${targets.length}`);
   if (dryRun || targets.length === 0) process.exitCode = 0;
   else {
-    const hashed = hash(newPassword);
+    let rotated = 0;
+    let skipped = 0;
     for (const row of targets) {
-      await pool.query(
-        'UPDATE accounts SET password_hash = $2, token_version = token_version + 1 WHERE id = $1',
-        [row.id, hashed],
-      );
-      await pool.query(
-        `INSERT INTO audit_log (actor_id, action, target_type, target_id, detail)
-         VALUES ($1, 'PASSWORD_ROTATED', 'account', $1, '{}'::jsonb)`,
-        [row.id],
-      );
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        // Each account gets its own salt, and the conditional update refuses
+        // to overwrite a password the member changed after our initial read.
+        const u = await client.query(
+          `UPDATE accounts
+              SET password_hash = $3, token_version = token_version + 1
+            WHERE id = $1 AND password_hash = $2
+            RETURNING id`,
+          [row.id, row.password_hash, hash(newPassword)],
+        );
+        if (u.rowCount === 0) {
+          await client.query('ROLLBACK');
+          skipped += 1;
+          continue;
+        }
+        await client.query(
+          `INSERT INTO audit_log (actor_id, action, target_type, target_id, detail)
+           VALUES ($1::uuid, 'PASSWORD_ROTATED', 'account', $1::text, '{}'::jsonb)`,
+          [row.id],
+        );
+        await client.query('COMMIT');
+        rotated += 1;
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
     }
-    console.log(`rotated: ${targets.length}`);
+    console.log(`rotated: ${rotated}, skipped (changed during run): ${skipped}`);
   }
 } finally {
   await pool.end();
