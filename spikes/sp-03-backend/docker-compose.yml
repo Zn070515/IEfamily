@@ -1,0 +1,30 @@
+services:
+  db:
+    image: docker.m.daocloud.io/library/postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ieh
+      POSTGRES_PASSWORD: ${SP03_DB_PASSWORD:-sp03-local-only}
+      POSTGRES_DB: ieh
+    volumes:
+      - sp03_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ieh -d ieh"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://ieh:${SP03_DB_PASSWORD:-sp03-local-only}@db:5432/ieh
+      PORT: "3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3100:3000"
+
+volumes:
+  sp03_pgdata:

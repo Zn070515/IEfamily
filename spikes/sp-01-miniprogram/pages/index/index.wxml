@@ -1,0 +1,17 @@
+<view class="page">
+  <view class="title">SP-01 网络验证</view>
+  <view class="sub">域名：xinxu-artflow.com</view>
+  <view class="sub">设备：{{device}}</view>
+
+  <view class="card">
+    <view class="label">HTTPS（request 合法域名）</view>
+    <view class="status" id="https-status">{{httpsStatus}}</view>
+    <button type="primary" bindtap="testHttps">测试 HTTPS</button>
+  </view>
+
+  <view class="card">
+    <view class="label">WSS（socket 合法域名）</view>
+    <view class="status" id="wss-status">{{wssStatus}}</view>
+    <button type="primary" bindtap="testWss">测试 WSS</button>
+  </view>
+</view>

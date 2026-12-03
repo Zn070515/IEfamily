@@ -209,6 +209,16 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 
 真实微信双设备房间、以及小程序内的房间 UI 尚未验证，列为 VS-04 前的待办。
 
+### E-06 VS-05a API 预览部署（2026-12-03）
+
+工程：`apps/api`（M0 + VS-05a 后端），预览栈 `infra/compose.preview.yml`（db + api + caddy，项目名 `ieh-preview`，部署在 ECS `~/ieh-preview`）。
+
+- 本地测试：7 个测试文件、14 个用例全部通过（认证、注册、单人核验并发、跨部门只读/内部拒绝、往届/观察者只读、结束时间回收）。
+- 预览环境：`https://xinxu-artflow.com/healthz` 200；`a1` 登录返回 token；`GET /work/wenyi` 返回 `readOnly: false`；证书 Let's Encrypt 有效期 2026-12-03 → 2027-03-03。
+- 种子：14 个组织单元（13 部门 + 主席团）、8 个合成账号、6 条成员关系。
+- 预览密钥在服务器 `~/ieh-preview/infra/.env`（600，未入库）。
+- 未覆盖：小程序 UI、管理后台 UI、微信 `code2Session`、文化侧访问、两账号真机 E2E。
+
 ### 3.1 阻断项与最短解阻步骤
 
 | 项 | 阻断内容 | 需要用户执行的最短步骤 |

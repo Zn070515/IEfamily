@@ -1,0 +1,33 @@
+.page {
+  padding: 32rpx;
+}
+
+.title {
+  font-size: 40rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.sub {
+  color: #666;
+  font-size: 24rpx;
+  margin-bottom: 8rpx;
+}
+
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 28rpx;
+  margin-top: 28rpx;
+}
+
+.label {
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.status {
+  color: #1f6feb;
+  margin-bottom: 20rpx;
+  word-break: break-all;
+}
