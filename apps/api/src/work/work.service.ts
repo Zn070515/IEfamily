@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { pool } from '../db';
-import { SessionAccount } from '../accounts/accounts.service';
+import { SessionAccount } from '../session-account';
 import { writeAudit } from '../audit';
 import { isActive, latestMembership, readContext } from '../access';
 

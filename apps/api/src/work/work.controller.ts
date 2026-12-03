@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { Current } from '../auth/current.decorator';
-import { SessionAccount } from '../accounts/accounts.service';
+import { SessionAccount } from '../session-account';
 import { WorkService } from './work.service';
 
 const CreateBody = z.object({

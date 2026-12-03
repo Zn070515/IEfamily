@@ -2,7 +2,8 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { Current } from '../auth/current.decorator';
 import { Public } from '../auth/public.decorator';
-import { AccountsService, SessionAccount } from './accounts.service';
+import { AccountsService } from './accounts.service';
+import { SessionAccount } from '../session-account';
 
 const RegisterBody = z.object({
   username: z.string().min(2),

@@ -7,12 +7,7 @@ import {
 import { pool, withTx } from '../db';
 import { hashPassword } from '../auth/password';
 import { writeAudit } from '../audit';
-
-export type SessionAccount = {
-  id: string;
-  kind: 'member' | 'observer' | 'admin';
-  departmentCode: string | null;
-};
+import type { SessionAccount } from '../session-account';
 
 async function activeMembership(accountId: string) {
   const r = await pool.query(

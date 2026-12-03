@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { pool } from '../db';
-import { SessionAccount } from '../accounts/accounts.service';
+import { SessionAccount } from '../session-account';
 import { writeAudit } from '../audit';
 import { latestMembership, readContext, type MembershipRow } from '../access';
 

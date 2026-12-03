@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { pool, withTx } from '../db';
-import { SessionAccount } from '../accounts/accounts.service';
+import { SessionAccount } from '../session-account';
 import { latestMembership, readContext, type MembershipRow } from '../access';
 import { QUESTIONS } from './questions';
 

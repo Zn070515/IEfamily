@@ -114,6 +114,34 @@ test('answer deadline is persisted and cleared on reveal', async () => {
   expect(revealed.answerDeadline).toBeNull();
 });
 
+test('reveal rolls back completely when scoring fails', async () => {
+  const a1 = await actorOf('a1');
+  const room = await games.create(a1);
+  await games.start(a1, room.id);
+  await games.answer(a1, room.id, 1, 0);
+
+  await pool.query(
+    `CREATE OR REPLACE FUNCTION fail_game_score() RETURNS trigger AS $$
+     BEGIN RAISE EXCEPTION 'injected scoring failure'; END; $$ LANGUAGE plpgsql;`,
+  );
+  await pool.query(
+    `CREATE TRIGGER fail_game_score_trg BEFORE UPDATE ON game_players
+     FOR EACH ROW EXECUTE FUNCTION fail_game_score();`,
+  );
+
+  try {
+    await expect(games.reveal(null, room.id)).rejects.toThrow();
+
+    const state = await games.publicState(room.id);
+    expect(state.phase).toBe('answering');
+    expect(state.lastResult).toBeNull();
+    expect(state.players.every((p) => p.score === 0)).toBe(true);
+  } finally {
+    await pool.query('DROP TRIGGER IF EXISTS fail_game_score_trg ON game_players');
+    await pool.query('DROP FUNCTION IF EXISTS fail_game_score()');
+  }
+});
+
 test('pending accounts cannot create rooms', async () => {
   const a2 = await actorOf('a2');
   await expect(games.create(a2)).rejects.toThrow(/pending|verified/);

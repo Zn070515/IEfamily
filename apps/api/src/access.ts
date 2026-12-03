@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { pool } from './db';
-import type { SessionAccount } from './accounts/accounts.service';
+import type { SessionAccount } from './session-account';
 
 export type MembershipRow = {
   department_code: string;

@@ -352,6 +352,21 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 
 体验版 `0.1.1` 已上传（60.5 KB）。
 
+### E-16 审计问题固化为质量门禁（2026-12-03）
+
+把上一轮的审计问题从“一次性修复”提升为 CI 必跑的四类门禁（ADR-0008）：
+
+| 门禁 | 内容 |
+|---|---|
+| 授权矩阵 | 表驱动覆盖未核验 / 本部门 / 跨部门 / 往届 / 观察者 × 工作、项目、成员、连接端点；断言状态码与只读标记 |
+| 事务回滚 | 用数据库触发器在结算中途注入失败，断言抢占回滚、状态仍为 answering、分数未变 |
+| Schema 不变量 | active 关系部分唯一索引、微信绑定双向唯一、每轮每人一条答案、迁移记录完整 |
+| 模块边界 | `check-boundaries.mjs`：Controller 不直连 db、领域模块不得跨域 import、迁移连续编号；已接入 CI |
+
+配套重构：`Departments/Members/Admin/Auth` 改为 Controller → Service；`SessionAccount` 移到共享模块；`AuthService` 抽取。
+
+验证：16 个测试文件 67 个用例全部通过；边界检查 48 个文件、8 个迁移通过；CI 增加 `npm run check:boundaries`。API 已重新部署。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。
