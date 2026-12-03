@@ -37,6 +37,11 @@
         </button>
       </block>
 
+      <block wx:elif="{{item.code === 'projects'}}">
+        <view class="muted" style="margin: 12rpx 0;">查看你参与的跨部门项目，或新建一个协作项目。</view>
+        <button class="btn btn-ghost" bindtap="goProjects">打开共享项目</button>
+      </block>
+
       <block wx:elif="{{item.code === 'members'}}">
         <view wx:if="{{members.length === 0}}" class="muted" style="margin-top: 16rpx;">暂无成员</view>
         <view class="item row" wx:for="{{members}}" wx:for-item="m" wx:key="id">

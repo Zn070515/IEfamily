@@ -55,7 +55,7 @@ async function main() {
   const MODULES: [string, string, string, boolean, number][] = [
     ['work', '部门工作', '部门普通与内部工作记录', true, 10],
     ['members', '部门成员', '本部门现任成员名录', true, 20],
-    ['projects', '共享项目', '跨部门协作项目', false, 30],
+    ['projects', '共享项目', '跨部门协作项目', true, 30],
     ['assets', '资产与传承', '文件版本、历史资产与接续', false, 40],
     ['schedule', '日程', '部门与项目时间安排', false, 50],
     ['notice', '公告', '部门公告与通知', false, 60],

@@ -86,5 +86,9 @@ Page({
 
   openWork() {
     wx.navigateTo({ url: `/pages/work/work?code=${this.data.code}` });
+  },
+
+  goProjects() {
+    wx.navigateTo({ url: '/pages/projects/projects' });
   }
 });
