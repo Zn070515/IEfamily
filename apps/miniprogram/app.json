@@ -19,7 +19,9 @@
     "pages/game/game",
     "pages/asset/asset",
     "pages/handovers/handovers",
-    "pages/handover/handover"
+    "pages/handover/handover",
+    "pages/memories/memories",
+    "pages/memory-create/memory-create"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

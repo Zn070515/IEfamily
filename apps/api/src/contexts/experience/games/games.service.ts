@@ -286,6 +286,27 @@ export class GamesService {
     });
   }
 
+  /** Read contract for Memory: finished room facts. */
+  async memorySource(actor: SessionAccount, roomId: string) {
+    await requireCulturalMember(actor);
+    const room = await this.room(roomId);
+    if (room.status !== 'finished') throw new ConflictException('game is not finished');
+    const me = await pool.query(
+      'SELECT 1 FROM game_players WHERE room_id = $1 AND account_id = $2',
+      [roomId, actor.id],
+    );
+    if (me.rowCount === 0) throw new ForbiddenException('not a player in this room');
+    const players = await pool.query(
+      'SELECT account_id FROM game_players WHERE room_id = $1',
+      [roomId],
+    );
+    return {
+      title: '默契挑战',
+      participants: players.rows.map((x: any) => x.account_id as string),
+      at: room.finished_at,
+    };
+  }
+
   async advance(roomId: string) {
     const r = await pool.query(
       `UPDATE game_rooms

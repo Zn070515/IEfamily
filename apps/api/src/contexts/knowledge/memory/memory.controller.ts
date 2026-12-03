@@ -1,0 +1,32 @@
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { z } from 'zod';
+import { Current } from '../../membership/auth/current.decorator';
+import type { SessionAccount } from '../../../platform/session-account';
+import { MemoryService } from './memory.service';
+
+const SummaryBody = z.object({ summary: z.string().min(1).max(2000) });
+
+@Controller()
+export class MemoryController {
+  constructor(private readonly memory: MemoryService) {}
+
+  @Post('connections/:id/memory')
+  fromConnection(@Current() actor: SessionAccount, @Param('id') id: string, @Body() body: unknown) {
+    return this.memory.createFromConnection(actor, id, SummaryBody.parse(body).summary);
+  }
+
+  @Post('games/:id/memory')
+  fromGame(@Current() actor: SessionAccount, @Param('id') id: string, @Body() body: unknown) {
+    return this.memory.createFromGame(actor, id, SummaryBody.parse(body).summary);
+  }
+
+  @Get('memories')
+  list(@Current() actor: SessionAccount) {
+    return this.memory.list(actor);
+  }
+
+  @Get('memories/:id')
+  get(@Current() actor: SessionAccount, @Param('id') id: string) {
+    return this.memory.get(actor, id);
+  }
+}

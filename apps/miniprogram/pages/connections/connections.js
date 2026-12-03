@@ -60,6 +60,12 @@ Page({
       .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
   },
 
+  goMemory(e) {
+    wx.navigateTo({
+      url: `/pages/memory-create/memory-create?source=connection&id=${e.currentTarget.dataset.id}`
+    });
+  },
+
   complete(e) {
     const id = e.currentTarget.dataset.id;
     api

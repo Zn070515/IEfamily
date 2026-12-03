@@ -471,6 +471,16 @@ migrations/  seed/
 
 验证：17 个测试文件 78 个用例通过；边界检查 58 个文件、11 个迁移通过；新增 ADR-0011。
 
+### E-23 共同记忆沉淀（2026-12-03）
+
+- 新增 `memories` / `memory_participants`（迁移 `012`，归属 Knowledge）。
+- 跨 Context 契约：Social `ConnectionsService.memorySource` 与 Experience `GamesService.memorySource` 提供“已完成连接/已结束游戏”的事实；Memory 不直接读对方表。
+- 规则：只有参与者可沉淀；每个来源只生成一条记忆（`source_type + source_id` 唯一，重复提交幂等返回原记忆，摘要冻结不覆盖）；参与者可读，非参与者 403。
+- 小程序：共同记忆列表、沉淀页；传帮带完成项与游戏结束页均可进入；首页文化区“共同记忆”接通。
+- 测试：18 个测试文件 80 个用例通过；开发者工具自动化 6/6（创建交流 → 完成 → 沉淀 → 列表可见）。
+
+体验版 `0.2.2` 已上传（73.7 KB）。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

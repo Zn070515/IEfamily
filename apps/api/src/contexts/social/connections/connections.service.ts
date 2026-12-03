@@ -130,6 +130,26 @@ export class ConnectionsService {
     return updated.rows[0];
   }
 
+  /** Read contract for Memory: completed connection facts. */
+  async memorySource(actor: SessionAccount, connectionId: string) {
+    await requireCulturalMember(actor);
+    const r = await pool.query(
+      'SELECT id, from_id, to_id, topic, status, completed_at FROM connections WHERE id = $1',
+      [connectionId],
+    );
+    if (r.rowCount === 0) throw new NotFoundException('connection not found');
+    const c = r.rows[0];
+    if (c.from_id !== actor.id && c.to_id !== actor.id) {
+      throw new ForbiddenException('not a participant');
+    }
+    if (c.status !== 'completed') throw new ConflictException('connection is not completed');
+    return {
+      title: c.topic as string,
+      participants: [c.from_id as string, c.to_id as string],
+      at: c.completed_at,
+    };
+  }
+
   async complete(actor: SessionAccount, id: string, note: string) {
     await requireCulturalMember(actor);
     const r = await pool.query(

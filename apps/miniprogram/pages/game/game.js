@@ -3,6 +3,7 @@ const API_WS = 'wss://xinxu-artflow.com/ws/game';
 Page({
   data: {
     code: '',
+    roomId: '',
     selfId: '',
     hostId: '',
     phase: 'waiting',
@@ -105,6 +106,7 @@ Page({
       : [];
 
     this.setData({
+      roomId: state.roomId,
       hostId: state.hostId,
       phase: state.phase,
       players: state.players || [],
@@ -140,6 +142,12 @@ Page({
 
   start() {
     if (this.task) this.task.send({ data: JSON.stringify({ type: 'start' }) });
+  },
+
+  goMemory() {
+    wx.navigateTo({
+      url: `/pages/memory-create/memory-create?source=game&id=${this.data.roomId}`
+    });
   },
 
   answer(e) {

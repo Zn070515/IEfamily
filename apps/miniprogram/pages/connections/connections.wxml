@@ -44,5 +44,11 @@
       data-id="{{item.id}}"
       bindtap="complete"
     >完成并记录</button>
+    <button
+      wx:if="{{item.status === 'completed'}}"
+      class="btn"
+      data-id="{{item.id}}"
+      bindtap="goMemory"
+    >沉淀为共同记忆</button>
   </view>
 </view>

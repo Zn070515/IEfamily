@@ -15,6 +15,8 @@ const SHARED_CONTRACTS = new Set([
   'contexts/membership/auth/public.decorator',
   'contexts/membership/auth/current.decorator',
   'contexts/collaboration/projects/projects-access.service',
+  'contexts/social/connections/connections.service',
+  'contexts/experience/games/games.service',
 ]);
 
 function walk(dir) {
@@ -105,7 +107,7 @@ const OWNERSHIP = {
   collaboration: ['projects', 'project_participants', 'tasks', 'work_items'],
   composition: ['department_layouts', 'modules'],
   experience: ['game_rooms', 'game_players', 'game_answers'],
-  knowledge: ['assets', 'asset_versions', 'handover_packages'],
+  knowledge: ['assets', 'asset_versions', 'handover_packages', 'memories', 'memory_participants'],
 };
 const SHARED_READ = new Set(['accounts', 'memberships', 'departments']);
 const ALL_TABLES = new Set([

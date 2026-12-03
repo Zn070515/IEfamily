@@ -33,9 +33,9 @@
       <view>共同活动</view>
       <view class="muted">默契挑战 ›</view>
     </view>
-    <view class="item row">
+    <view class="item row" bindtap="goMemories">
       <view>共同记忆</view>
-      <view class="muted">即将开放</view>
+      <view class="muted">已确认的经历 ›</view>
     </view>
   </view>
 
