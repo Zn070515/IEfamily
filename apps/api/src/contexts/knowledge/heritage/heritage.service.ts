@@ -1,21 +1,29 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { pool, withTx } from '../../../platform/db';
 import { config } from '../../../platform/config';
+import { writeAudit } from '../../../platform/audit';
 import type { SessionAccount } from '../../../platform/session-account';
 import { ProjectsAccessService } from '../../collaboration/projects/projects-access.service';
 import { isActive, latestMembership } from '../../membership/access';
 import {
   allowedMime,
   decodeFileName,
+  existsOnDisk,
   removeUpload,
+  sanitizeFileName,
+  scanBuffer,
   storeUpload,
+  verifyContent,
   type UploadFile,
 } from './file-storage';
+import { allowWithin } from '../../../platform/rate-limit';
 
 type AssetInput = { title: string; kind: 'link' | 'text'; content: string; note: string };
 type VersionInput = { kind: 'link' | 'text'; content: string; note: string };
@@ -137,15 +145,60 @@ export class HeritageService {
     return this.getAsset(actor, assetId);
   }
 
-  private validateUpload(file: UploadFile | undefined): { mime: string; name: string } {
+  private async validateUpload(
+    file: UploadFile | undefined,
+  ): Promise<{ mime: string; name: string }> {
     if (!file) throw new BadRequestException('file is required');
     if (file.size > config.maxUploadBytes) {
-      throw new BadRequestException('file is too large');
+      throw new PayloadTooLargeException('file is too large');
     }
-    const name = decodeFileName(file.originalname);
+    const name = sanitizeFileName(decodeFileName(file.originalname));
     const mime = allowedMime(name);
     if (!mime) throw new BadRequestException('unsupported file type');
+    verifyContent(name, file.buffer);
+    await scanBuffer(file.buffer);
     return { mime, name };
+  }
+
+  /** Enforced under advisory locks so concurrent uploads cannot overshoot. */
+  private async assertUploadQuota(
+    c: any,
+    accountId: string,
+    projectId: string,
+    bytes: number,
+  ) {
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `upload:project:${projectId}`,
+    ]);
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `upload:account:${accountId}`,
+    ]);
+
+    const project = await c.query(
+      `SELECT coalesce(sum(f.bytes), 0)::bigint AS total
+         FROM asset_files f JOIN assets a ON a.id = f.asset_id
+        WHERE a.project_id = $1`,
+      [projectId],
+    );
+    if (
+      BigInt(project.rows[0].total) + BigInt(bytes) >
+      BigInt(config.projectUploadQuotaBytes)
+    ) {
+      throw new PayloadTooLargeException('project upload quota exceeded');
+    }
+
+    const daily = await c.query(
+      `SELECT coalesce(sum(bytes), 0)::bigint AS total, count(*)::int AS n
+         FROM asset_files
+        WHERE created_by = $1 AND created_at > now() - interval '24 hours'`,
+      [accountId],
+    );
+    if (
+      BigInt(daily.rows[0].total) + BigInt(bytes) > BigInt(config.accountDailyUploadBytes) ||
+      daily.rows[0].n >= config.accountDailyUploadCount
+    ) {
+      throw new HttpException('daily upload limit reached', 429);
+    }
   }
 
   async createFileAsset(
@@ -155,12 +208,13 @@ export class HeritageService {
     file: UploadFile | undefined,
   ) {
     await this.access.requireWrite(actor, projectId);
-    const { mime, name } = this.validateUpload(file);
+    const { mime, name } = await this.validateUpload(file);
     const upload = file as UploadFile;
     const stored = await storeUpload(upload);
     try {
-      const assetId = await withTx(async (c) => {
+      const created = await withTx(async (c) => {
         await this.access.lockActiveProject(c, projectId, actor.id);
+        await this.assertUploadQuota(c, actor.id, projectId, upload.size);
         const a = await c.query(
           `INSERT INTO assets (project_id, title, created_by)
            VALUES ($1, $2, $3) RETURNING id`,
@@ -172,15 +226,20 @@ export class HeritageService {
            VALUES ($1, 1, 'file', $2, $3, $4)`,
           [id, name, input.note.trim(), actor.id],
         );
-        await c.query(
+        const f = await c.query(
           `INSERT INTO asset_files
              (asset_id, version, original_name, mime, bytes, storage_key, sha256, created_by)
-           VALUES ($1, 1, $2, $3, $4, $5, $6, $7)`,
+           VALUES ($1, 1, $2, $3, $4, $5, $6, $7) RETURNING id`,
           [id, name, mime, upload.size, stored.key, stored.sha256, actor.id],
         );
-        return id;
+        return { assetId: id, fileId: f.rows[0].id as string };
       });
-      return this.getAsset(actor, assetId);
+      await writeAudit(actor.id, 'FILE_UPLOADED', 'asset', created.assetId, {
+        fileId: created.fileId,
+        bytes: upload.size,
+        mime,
+      });
+      return this.getAsset(actor, created.assetId);
     } catch (e) {
       await removeUpload(stored.key);
       throw e;
@@ -195,13 +254,14 @@ export class HeritageService {
   ) {
     const asset = await this.assetProject(assetId);
     await this.access.requireWrite(actor, asset.project_id);
-    const { mime, name } = this.validateUpload(file);
+    const { mime, name } = await this.validateUpload(file);
     const upload = file as UploadFile;
     const stored = await storeUpload(upload);
     try {
-      await withTx(async (c) => {
+      const created = await withTx(async (c) => {
         await c.query('SELECT id FROM assets WHERE id = $1 FOR UPDATE', [assetId]);
         await this.access.lockActiveProject(c, asset.project_id, actor.id);
+        await this.assertUploadQuota(c, actor.id, asset.project_id, upload.size);
         const next = await c.query(
           'SELECT COALESCE(max(version), 0) + 1 AS v FROM asset_versions WHERE asset_id = $1',
           [assetId],
@@ -212,10 +272,10 @@ export class HeritageService {
            VALUES ($1, $2, 'file', $3, $4, $5)`,
           [assetId, version, name, note.trim(), actor.id],
         );
-        await c.query(
+        const f = await c.query(
           `INSERT INTO asset_files
              (asset_id, version, original_name, mime, bytes, storage_key, sha256, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
           [
             assetId,
             version,
@@ -227,6 +287,13 @@ export class HeritageService {
             actor.id,
           ],
         );
+        return { fileId: f.rows[0].id as string, version };
+      });
+      await writeAudit(actor.id, 'FILE_UPLOADED', 'asset', assetId, {
+        fileId: created.fileId,
+        version: created.version,
+        bytes: upload.size,
+        mime,
       });
       return this.getAsset(actor, assetId);
     } catch (e) {
@@ -237,6 +304,9 @@ export class HeritageService {
 
   /** Authorizes a private download; the controller streams the returned key. */
   async fileForDownload(actor: SessionAccount, fileId: string) {
+    if (!allowWithin(`download:${actor.id}`, config.downloadRatePerMinute, 60_000)) {
+      throw new HttpException('too many downloads', 429);
+    }
     const r = await pool.query(
       `SELECT f.id, f.original_name, f.mime, f.bytes, f.storage_key, a.project_id
          FROM asset_files f JOIN assets a ON a.id = f.asset_id
@@ -246,6 +316,10 @@ export class HeritageService {
     if (r.rowCount === 0) throw new NotFoundException('file not found');
     const row = r.rows[0];
     await this.access.requireRead(actor, row.project_id);
+    if (!(await existsOnDisk(row.storage_key))) {
+      throw new NotFoundException('file content is missing');
+    }
+    await writeAudit(actor.id, 'FILE_DOWNLOADED', 'asset_file', row.id);
     return {
       id: row.id,
       originalName: row.original_name,

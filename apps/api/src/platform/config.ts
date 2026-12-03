@@ -9,4 +9,16 @@ export const config = {
   wechatAppSecret: process.env.WECHAT_APP_SECRET || '',
   uploadDir: process.env.UPLOAD_DIR || `${process.cwd()}/data/uploads`,
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024),
+  projectUploadQuotaBytes: Number(
+    process.env.PROJECT_UPLOAD_QUOTA_BYTES || 512 * 1024 * 1024,
+  ),
+  accountDailyUploadBytes: Number(
+    process.env.ACCOUNT_DAILY_UPLOAD_BYTES || 256 * 1024 * 1024,
+  ),
+  accountDailyUploadCount: Number(process.env.ACCOUNT_DAILY_UPLOAD_COUNT || 200),
+  downloadRatePerMinute: Number(process.env.DOWNLOAD_RATE_PER_MINUTE || 60),
+  minFreeBytes: Number(process.env.MIN_FREE_BYTES || 512 * 1024 * 1024),
+  clamavHost: process.env.CLAMAV_HOST || '',
+  clamavPort: Number(process.env.CLAMAV_PORT || 3310),
+  clamavRequired: process.env.CLAMAV_REQUIRED !== '0',
 };

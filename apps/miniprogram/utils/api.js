@@ -106,6 +106,10 @@ function errorText(err) {
   if (!err) return '未知错误';
   if (err.statusCode === 403) return '没有权限执行该操作';
   if (err.statusCode === 409) return '状态已变化，请刷新后重试';
+  if (err.statusCode === 413) return '文件过大或超出上传额度';
+  if (err.statusCode === 429) return '操作过于频繁，请稍后再试';
+  if (err.statusCode === 503) return '文件安全扫描暂不可用，请稍后再试';
+  if (err.statusCode === 507) return '服务器存储空间不足';
   if (err.statusCode === 0) return '网络不可用，请检查连接';
   const message = err.body && err.body.message;
   return Array.isArray(message) ? message.join('；') : message || `请求失败（${err.statusCode}）`;

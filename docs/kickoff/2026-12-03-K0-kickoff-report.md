@@ -553,7 +553,17 @@ migrations/  seed/
 - 测试：23 个测试文件 101 个用例通过（新增待办 3、文件 3、锚点 3），覆盖越权上传、非法类型、固定版本文件、锚点不授予项目权限、待核验/观察者边界。
 - 预览验证：API 已部署；真实账号冒烟显示 `login 201 / inbox 200 / upload 201 / download 200 / anchor 201 / link 201`；开发者工具自动化 9/9（首页入口 → 待办页 → 建锚点 → 加外部链接 → 详情可见）。体验版 `0.2.7` 已上传（100.3 KB）。
 
-已知限制：预览文件存本机卷，未做配额、病毒扫描、对象存储与备份；5 Mbps 出网带宽下的下载体验未测。
+已知限制：预览文件存本机卷；5 Mbps 出网带宽下的下载体验未测。
+
+### E-30 后端文件存储防御（2026-12-03）
+
+- **校验**：扩展名白名单之外增加文件头/结构校验（PNG/JPEG/GIF/WebP/PDF/ZIP/CFB/UTF-8 文本）；伪造 `.png` 的 HTML 返回 400；文本含 NUL 拒绝；文件名去控制字符与路径分隔符。
+- **配额**：项目 512 MB、账号 24h 256 MB 与 200 次，事务内 advisory lock 求和；超限 413/429。单文件 10 MB 由 multer 与 Caddy `request_body 12MB` 双层限制（预览 13 MB 请求实测 413）。
+- **落盘**：UUID 键、临时文件 + rename、目录 0700/文件 0600、剩余空间 <512 MB 拒绝、失败删除；下载每次重新授权，UUID 校验，`attachment`/`nosniff`/`CSP sandbox`，账号级 60 次/分钟限流，审计上传与下载。
+- **可选扫描**：支持 ClamAV `zINSTREAM`；配置后默认失败即拒绝。预览未启用（内存预算）。
+- **运维**：`infra/backup.sh`（db dump + uploads + sha256，保留 14 天）已在服务器执行一次并验证产物；`scripts/uploads-maintenance.mjs --verify/--prune` 已进镜像并验证 1 行 0 问题；API 容器 `no-new-privileges` + `cap_drop: ALL`。
+- 测试：24 个测试文件 105 个用例通过（新增伪造类型、NUL、路径名、单文件上限、项目配额、下载限流）；边界 74 文件 / 18 迁移。
+- 预览验证：`login 201 / valid txt 201 / spoofed png 400 / download 200 (sandbox, nosniff) / 13MB 413`；冒烟数据已清理。备份 cron 尚未安装。
 
 ### ADR
 

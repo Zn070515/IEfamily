@@ -24,7 +24,17 @@ services:
       WECHAT_APPID: ${WECHAT_APPID:-wx63cbd1b9e4a9d7ec}
       WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
       UPLOAD_DIR: /app/data/uploads
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
+      PROJECT_UPLOAD_QUOTA_BYTES: ${PROJECT_UPLOAD_QUOTA_BYTES:-536870912}
+      ACCOUNT_DAILY_UPLOAD_BYTES: ${ACCOUNT_DAILY_UPLOAD_BYTES:-268435456}
+      ACCOUNT_DAILY_UPLOAD_COUNT: ${ACCOUNT_DAILY_UPLOAD_COUNT:-200}
+      DOWNLOAD_RATE_PER_MINUTE: ${DOWNLOAD_RATE_PER_MINUTE:-60}
+      MIN_FREE_BYTES: ${MIN_FREE_BYTES:-536870912}
       PORT: "3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     volumes:
       - ieh_uploads:/app/data/uploads
     depends_on:

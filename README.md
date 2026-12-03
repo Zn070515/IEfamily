@@ -26,6 +26,13 @@ cd apps/admin && npm install && npm run build
 
 小程序用微信开发者工具打开 `apps/miniprogram`。部署见 `infra/compose.preview.yml`。
 
+### 文件存储与运维
+
+- 私有文件落在 `UPLOAD_DIR`（预览为 `ieh_uploads` 卷），下载只经 `GET /files/:id`，每次按项目重新授权。
+- 上传防线：10 MB/文件、扩展名白名单 + 文件头校验、项目 512 MB 与账号 24h 256 MB/200 次配额、磁盘剩余空间下限、原子写入、0600、可选 ClamAV。
+- 备份：`infra/backup.sh` 生成数据库 dump 与 uploads 包（含 sha256，保留 14 天）。建议在 ECS 上装 cron：`15 4 * * * ~/ieh-preview/infra/backup.sh >> ~/ieh-backups/backup.log 2>&1`。
+- 巡检：`docker exec ieh-preview-api-1 node scripts/uploads-maintenance.mjs --verify`（完整性）；`--prune`（清理 24h 以上无引用文件）。
+
 ## 文档
 
 - 业务基线：`docs/baseline/`

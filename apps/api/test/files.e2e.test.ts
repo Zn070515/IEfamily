@@ -64,6 +64,51 @@ test('a real file becomes a version and only members can download it', async () 
   expect(outsider.status).toBe(403);
 });
 
+test('content spoofing, NUL bytes and path-like names are rejected or neutralised', async () => {
+  const a1 = await login('a1');
+  const projectId = await createProject(a1);
+
+  const spoofed = await request(app)
+    .post(`/projects/${projectId}/assets/file`)
+    .set('authorization', `Bearer ${a1}`)
+    .field('title', '假图片')
+    .attach('file', Buffer.from('<html>not a png</html>'), {
+      filename: 'fake.png',
+      contentType: 'image/png',
+    });
+  expect(spoofed.status).toBe(400);
+  expect(spoofed.body.message).toContain('does not match');
+
+  const nulText = await request(app)
+    .post(`/projects/${projectId}/assets/file`)
+    .set('authorization', `Bearer ${a1}`)
+    .field('title', '含空字节')
+    .attach('file', Buffer.from([0x61, 0x00, 0x62]), {
+      filename: 'bad.txt',
+      contentType: 'text/plain',
+    });
+  expect(nulText.status).toBe(400);
+
+  const traverse = await request(app)
+    .post(`/projects/${projectId}/assets/file`)
+    .set('authorization', `Bearer ${a1}`)
+    .field('title', '路径名')
+    .attach('file', Buffer.from('safe'), {
+      filename: '../../etc/evil.txt',
+      contentType: 'text/plain',
+    });
+  expect(traverse.status).toBe(201);
+  const storedName = traverse.body.versions[0].fileName;
+  expect(storedName.includes('/')).toBe(false);
+  expect(storedName.includes('\\')).toBe(false);
+  expect(storedName.endsWith('evil.txt')).toBe(true);
+
+  const badId = await request(app)
+    .get('/files/not-a-uuid')
+    .set('authorization', `Bearer ${a1}`);
+  expect(badId.status).toBe(400);
+});
+
 test('unsupported file types and oversized names are rejected', async () => {
   const a1 = await login('a1');
   const projectId = await createProject(a1);

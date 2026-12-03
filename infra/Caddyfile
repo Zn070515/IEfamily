@@ -1,6 +1,11 @@
 {$IEH_SITE_ADDRESS:xinxu-artflow.com} {
 	encode gzip
 
+	# Hard cap at the edge; the API enforces 10 MB per file as well.
+	request_body {
+		max_size 12MB
+	}
+
 	redir /console /console/ 308
 
 	handle_path /console/* {

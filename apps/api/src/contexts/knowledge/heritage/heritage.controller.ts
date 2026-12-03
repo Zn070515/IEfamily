@@ -97,12 +97,13 @@ export class HeritageController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: any,
   ) {
-    const meta = await this.heritage.fileForDownload(actor, id);
+    const meta = await this.heritage.fileForDownload(actor, z.string().uuid().parse(id));
     res.set({
       'Content-Type': meta.mime,
       'Content-Length': String(meta.bytes),
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(meta.originalName)}`,
       'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': 'sandbox',
       'Cache-Control': 'private, max-age=60',
     });
     return new StreamableFile(createReadStream(uploadPath(meta.storageKey)));

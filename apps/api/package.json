@@ -7,7 +7,9 @@
     "start": "node dist/main.js",
     "test": "vitest run",
     "seed": "node dist/seed/seed.js",
-    "check:boundaries": "node scripts/check-boundaries.mjs"
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "uploads:verify": "node scripts/uploads-maintenance.mjs --verify",
+    "uploads:prune": "node scripts/uploads-maintenance.mjs --prune"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
