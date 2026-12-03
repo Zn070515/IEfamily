@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from './setup';
 import { resetAndSeed } from './helpers';
 import { pool } from '../src/platform/db';
+import { hashPassword } from '../src/contexts/membership/auth/password';
 
 let app: any;
 
@@ -108,6 +109,65 @@ test('handover can be created after the project is completed', async () => {
     .send({ summary: '结项后交接', refs: [{ assetId: asset.body.id, version: 1 }] });
   expect(handover.status).toBe(201);
   expect(handover.body.refs[0].content).toBe('V1');
+});
+
+test('successor department grants read access to an internal handover', async () => {
+  const a1 = await login('a1');
+  const b1 = await login('b1');
+  const projectId = await createProject(a1, 'internal');
+
+  const asset = await request(app)
+    .post(`/projects/${projectId}/assets`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '内部传承', kind: 'text', content: '经验', note: '' });
+  const handover = await request(app)
+    .post(`/projects/${projectId}/handovers`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({
+      summary: '交给下一届新采',
+      refs: [{ assetId: asset.body.id, version: 1 }],
+      successorDepartmentCode: 'dept-b',
+    });
+  expect(handover.status).toBe(201);
+  expect(handover.body.successorDepartmentCode).toBe('dept-b');
+
+  const allowed = await request(app)
+    .get(`/handovers/${handover.body.id}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(allowed.status).toBe(200);
+
+  const visible = await request(app).get('/handovers').set('authorization', `Bearer ${b1}`);
+  expect(visible.body.some((h: any) => h.id === handover.body.id)).toBe(true);
+
+  const a9r = await pool.query(
+    `INSERT INTO accounts (display_name, username, password_hash, kind, department_code)
+     VALUES ('a9', 'a9', $1, 'member', 'dept-a') RETURNING id`,
+    [hashPassword('pass-a9')],
+  );
+  await pool.query(
+    `INSERT INTO memberships (account_id, department_code, status, starts_at)
+     VALUES ($1, 'dept-a', 'active', now())`,
+    [a9r.rows[0].id],
+  );
+  const a9 = await login('a9');
+  const denied = await request(app)
+    .get(`/handovers/${handover.body.id}`)
+    .set('authorization', `Bearer ${a9}`);
+  expect(denied.status).toBe(403);
+
+  await pool.query(
+    `UPDATE memberships SET status = 'ended', ended_at = now()
+      WHERE account_id = (SELECT id FROM accounts WHERE username = 'b1')`,
+  );
+  const afterEnd = await request(app)
+    .get(`/handovers/${handover.body.id}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(afterEnd.status).toBe(403);
+
+  await pool.query(
+    `UPDATE memberships SET status = 'active', ended_at = NULL
+      WHERE account_id = (SELECT id FROM accounts WHERE username = 'b1')`,
+  );
 });
 
 test('internal project assets are hidden from non-participants', async () => {

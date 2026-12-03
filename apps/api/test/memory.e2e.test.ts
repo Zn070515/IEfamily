@@ -59,7 +59,9 @@ test('completed connection freezes into a shared memory exactly once', async () 
     .send({ summary: '第一次一起外拍' });
   expect(created.status).toBe(201);
   expect(created.body.title).toBe('摄影交流');
-  expect(created.body.summary).toBe('第一次一起外拍');
+  expect(created.body.occurredAt).toBeTruthy();
+  expect(created.body.contributions).toHaveLength(1);
+  expect(created.body.contributions[0].summary).toBe('第一次一起外拍');
   expect(created.body.participants.sort()).toEqual(['A1', 'B1']);
 
   const blank = await request(app)
@@ -73,7 +75,18 @@ test('completed connection freezes into a shared memory exactly once', async () 
     .set('authorization', `Bearer ${b1}`)
     .send({ summary: '改写的版本' });
   expect(duplicate.body.id).toBe(created.body.id);
-  expect(duplicate.body.summary).toBe('第一次一起外拍');
+  expect(duplicate.body.contributions).toHaveLength(1);
+  expect(duplicate.body.contributions[0].summary).toBe('第一次一起外拍');
+
+  const contributed = await request(app)
+    .post(`/memories/${created.body.id}/contributions`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({ summary: 'B 的视角：第一次做模特' });
+  expect(contributed.status).toBe(201);
+  expect(contributed.body.contributions).toHaveLength(2);
+  expect(
+    contributed.body.contributions.some((c: any) => c.summary.includes('B 的视角')),
+  ).toBe(true);
 
   const list = await request(app)
     .get('/memories')
@@ -112,6 +125,7 @@ test('finished game can be recorded as a memory by its players', async () => {
   expect(memory.status).toBe(201);
   expect(memory.body.kind).toBe('game');
   expect(memory.body.title).toBe('默契挑战');
+  expect(memory.body.contributions[0].summary).toBe('一局默契挑战');
 
   const a9 = await login('a9');
   const denied = await request(app)

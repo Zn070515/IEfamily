@@ -20,6 +20,11 @@ export class MemoryController {
     return this.memory.createFromGame(actor, id, SummaryBody.parse(body).summary);
   }
 
+  @Post('memories/:id/contributions')
+  contribute(@Current() actor: SessionAccount, @Param('id') id: string, @Body() body: unknown) {
+    return this.memory.addContribution(actor, id, SummaryBody.parse(body).summary);
+  }
+
   @Get('memories')
   list(@Current() actor: SessionAccount) {
     return this.memory.list(actor);

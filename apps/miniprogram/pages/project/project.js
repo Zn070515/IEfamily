@@ -24,6 +24,9 @@ Page({
     assetContent: '',
     assetNote: '',
     handoverSummary: '',
+    successorOptions: ['不指定后继部门'],
+    successorCodes: [null],
+    successorIndex: 0,
     savingAsset: false,
     savingHandover: false,
     canWrite: false,
@@ -58,9 +61,10 @@ Page({
     Promise.all([
       api.request(`/projects/${this.data.id}`),
       api.request(`/projects/${this.data.id}/assets`),
-      api.request(`/projects/${this.data.id}/handovers`)
+      api.request(`/projects/${this.data.id}/handovers`),
+      api.request('/departments')
     ])
-      .then(([project, assets, handovers]) => {
+      .then(([project, assets, handovers, departments]) => {
         const tasks = project.tasks.map((task) => ({
           ...task,
           dependsTitle:
@@ -74,6 +78,9 @@ Page({
           participants: project.participants,
           assets,
           handovers,
+          successorOptions: ['不指定后继部门', ...departments.map((d) => d.name)],
+          successorCodes: [null, ...departments.map((d) => d.code)],
+          successorIndex: 0,
           canWrite: project.canWrite,
           canManage: project.canManage,
           canRetro: project.canRetro,
@@ -211,6 +218,10 @@ Page({
     this.setData({ handoverSummary: e.detail.value });
   },
 
+  onSuccessor(e) {
+    this.setData({ successorIndex: Number(e.detail.value) });
+  },
+
   createHandover() {
     const { assets, handoverSummary } = this.data;
     if (!handoverSummary.trim()) {
@@ -222,14 +233,15 @@ Page({
       return;
     }
     const refs = assets.map((a) => ({ assetId: a.id, version: a.versions[0].version }));
+    const successorDepartmentCode = this.data.successorCodes[this.data.successorIndex] || null;
     this.setData({ savingHandover: true, error: '' });
     api
       .request(`/projects/${this.data.id}/handovers`, {
         method: 'POST',
-        data: { summary: handoverSummary.trim(), refs }
+        data: { summary: handoverSummary.trim(), refs, successorDepartmentCode }
       })
       .then(() => {
-        this.setData({ handoverSummary: '', savingHandover: false });
+        this.setData({ handoverSummary: '', successorIndex: 0, savingHandover: false });
         this.load();
       })
       .catch((err) => this.setData({ error: api.errorText(err), savingHandover: false }));

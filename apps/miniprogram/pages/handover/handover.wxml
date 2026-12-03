@@ -5,6 +5,7 @@
   <block wx:if="{{item}}">
     <view class="card">
       <view class="title">{{item.projectTitle}}</view>
+      <view wx:if="{{item.successorDepartmentName}}" class="muted">后继部门：{{item.successorDepartmentName}}</view>
       <view class="muted">交接说明</view>
       <view style="margin-top: 8rpx;">{{item.summary}}</view>
     </view>

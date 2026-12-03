@@ -18,10 +18,11 @@ const VersionBody = z.object({
 });
 
 const HandoverBody = z.object({
-  summary: z.string().min(1).max(2000),
+  summary: z.string().trim().min(1).max(2000),
   refs: z
     .array(z.object({ assetId: z.string().uuid(), version: z.number().int().min(1) }))
     .max(30),
+  successorDepartmentCode: z.string().max(40).nullish(),
 });
 
 @Controller()

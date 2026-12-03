@@ -23,7 +23,13 @@ Page({
         this.setData({
           items: items.map((item) => ({
             ...item,
-            participantsText: (item.participants || []).join('、')
+            dateText: item.occurredAt
+              ? new Date(item.occurredAt).toLocaleDateString('zh-CN')
+              : '',
+            participantsText: (item.participants || []).join('、'),
+            preview: (item.contributions || [])
+              .map((c) => `${c.displayName}：${c.summary}`)
+              .join('\n')
           })),
           loading: false
         });
@@ -33,5 +39,9 @@ Page({
         this.setData({ error: api.errorText(err), loading: false });
         if (done) done();
       });
+  },
+
+  open(e) {
+    wx.navigateTo({ url: `/pages/memory/memory?id=${e.currentTarget.dataset.id}` });
   }
 });

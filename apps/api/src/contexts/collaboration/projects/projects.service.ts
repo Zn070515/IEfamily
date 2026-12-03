@@ -302,28 +302,35 @@ export class ProjectsService {
   }
 
   async complete(actor: SessionAccount, projectId: string) {
-    const project = await projectById(projectId);
-    if (!project) throw new NotFoundException('project not found');
-    if (project.status !== 'active') throw new ConflictException('project is not active');
-    await requireActiveParticipant(actor, projectId);
-
-    const r = await pool.query(
-      `UPDATE projects SET status = 'completed', completed_at = now()
-        WHERE id = $1 AND status = 'active' RETURNING id`,
-      [projectId],
-    );
-    if (r.rowCount === 0) throw new ConflictException('project changed concurrently');
-    await writeAudit(actor.id, 'PROJECT_COMPLETED', 'project', projectId);
+    await this.access.withLockedProject(actor, projectId, async (c) => {
+      await c.query(
+        `UPDATE projects SET status = 'completed', completed_at = now() WHERE id = $1`,
+        [projectId],
+      );
+      await writeAudit(
+        actor.id,
+        'PROJECT_COMPLETED',
+        'project',
+        projectId,
+        { from: 'active', to: 'completed' },
+        c,
+      );
+    });
     return this.detail(actor, projectId);
   }
 
   async setRetrospective(actor: SessionAccount, projectId: string, text: string) {
-    const project = await projectById(projectId);
-    if (!project) throw new NotFoundException('project not found');
-    await requireActiveParticipant(actor, projectId);
-
-    await pool.query('UPDATE projects SET retrospective = $2 WHERE id = $1', [projectId, text]);
-    await writeAudit(actor.id, 'PROJECT_RETROSPECTIVE_SET', 'project', projectId);
+    await this.access.withLockedProjectParticipant(actor, projectId, async (c) => {
+      await c.query('UPDATE projects SET retrospective = $2 WHERE id = $1', [projectId, text]);
+      await writeAudit(
+        actor.id,
+        'PROJECT_RETROSPECTIVE_SET',
+        'project',
+        projectId,
+        { length: text.length },
+        c,
+      );
+    });
     return this.detail(actor, projectId);
   }
 }

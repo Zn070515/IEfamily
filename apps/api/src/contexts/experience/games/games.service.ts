@@ -52,26 +52,39 @@ export class GamesService {
 
   async join(actor: SessionAccount, code: string) {
     await requireCulturalMember(actor);
-    const r = await pool.query('SELECT * FROM game_rooms WHERE code = $1', [
-      code.toUpperCase(),
-    ]);
-    if (r.rowCount === 0) throw new NotFoundException('room not found');
-    const room = r.rows[0];
-    if (room.status === 'finished') {
-      const player = await pool.query(
+
+    // Join is serialized with start/answer/reveal on the room row. Mid-game
+    // admission is closed: only existing players may reconnect after start.
+    const roomId = await withTx(async (c) => {
+      const r = await c.query('SELECT * FROM game_rooms WHERE code = $1 FOR UPDATE', [
+        code.toUpperCase(),
+      ]);
+      if (r.rowCount === 0) throw new NotFoundException('room not found');
+      const room = r.rows[0];
+
+      const player = await c.query(
         'SELECT 1 FROM game_players WHERE room_id = $1 AND account_id = $2',
         [room.id, actor.id],
       );
-      if (player.rowCount === 0) throw new ConflictException('room already finished');
-      return this.state(actor, room.id);
-    }
 
-    await pool.query(
-      `INSERT INTO game_players (room_id, account_id) VALUES ($1, $2)
-       ON CONFLICT DO NOTHING`,
-      [room.id, actor.id],
-    );
-    return this.state(actor, room.id);
+      if (room.status === 'finished') {
+        if (player.rowCount === 0) throw new ConflictException('room already finished');
+        return room.id as string;
+      }
+      if (room.status === 'playing') {
+        if (player.rowCount === 0) throw new ConflictException('room already started');
+        return room.id as string;
+      }
+
+      await c.query(
+        `INSERT INTO game_players (room_id, account_id) VALUES ($1, $2)
+         ON CONFLICT DO NOTHING`,
+        [room.id, actor.id],
+      );
+      return room.id as string;
+    });
+
+    return this.state(actor, roomId);
   }
 
   async state(actor: SessionAccount, roomId: string) {

@@ -6,6 +6,7 @@ import { ANSWER_MS, GamesService } from './games.service';
 type Conn = {
   ws: WebSocket;
   accountId: string;
+  token: string;
   roomId: string | null;
 };
 
@@ -15,7 +16,9 @@ const BETWEEN_ROUNDS_MS = 3000;
 
 export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
   const conns = new Map<WebSocket, Conn>();
-  const timers = new Map<string, NodeJS.Timeout>();
+  /** roomId -> generation token + timer. Only the owning generation may fire. */
+  const timers = new Map<string, { token: number; timeout: NodeJS.Timeout }>();
+  let timerSeq = 0;
 
   function send(ws: WebSocket, payload: object) {
     if (ws.readyState === 1) ws.send(JSON.stringify(payload));
@@ -28,38 +31,40 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     }
   }
 
-  function clearTimer(roomId: string) {
-    const timer = timers.get(roomId);
-    if (timer) {
-      clearTimeout(timer);
-      timers.delete(roomId);
-    }
+  function clearTimer(roomId: string, token?: number) {
+    const entry = timers.get(roomId);
+    if (!entry) return;
+    if (token !== undefined && entry.token !== token) return;
+    clearTimeout(entry.timeout);
+    timers.delete(roomId);
   }
 
   function armAnswerTimer(roomId: string, round: number, delayMs: number = ANSWER_MS) {
     clearTimer(roomId);
-    timers.set(
-      roomId,
-      setTimeout(() => {
-        timers.delete(roomId);
-        reveal(roomId, round).catch((e) => console.error('game reveal failed', e));
-      }, Math.max(0, delayMs)),
-    );
+    const token = ++timerSeq;
+    const timeout = setTimeout(() => {
+      const entry = timers.get(roomId);
+      if (!entry || entry.token !== token) return;
+      timers.delete(roomId);
+      reveal(roomId, round).catch((e) => console.error('game reveal failed', e));
+    }, Math.max(0, delayMs));
+    timers.set(roomId, { token, timeout });
   }
 
   function armAdvance(roomId: string) {
     clearTimer(roomId);
-    timers.set(
-      roomId,
-      setTimeout(() => {
-        timers.delete(roomId);
-        advance(roomId).catch((e) => console.error('game advance failed', e));
-      }, BETWEEN_ROUNDS_MS),
-    );
+    const token = ++timerSeq;
+    const timeout = setTimeout(() => {
+      const entry = timers.get(roomId);
+      if (!entry || entry.token !== token) return;
+      timers.delete(roomId);
+      advance(roomId).catch((e) => console.error('game advance failed', e));
+    }, BETWEEN_ROUNDS_MS);
+    timers.set(roomId, { token, timeout });
   }
 
   async function reveal(roomId: string, expectedRound?: number) {
-    clearTimer(roomId);
+    // Callers own timer cancellation; a stale generation never reaches here.
     const res = await games.reveal(null, roomId, expectedRound);
     if (res.skipped) return;
     broadcast(roomId, {
@@ -82,12 +87,14 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
   async function ensureFlow(roomId: string) {
     const room = await games.room(roomId);
     if (room.status !== 'playing') return;
+
     if (room.phase === 'answering') {
       const deadline = room.answer_deadline
         ? new Date(room.answer_deadline).getTime()
         : Date.now() + ANSWER_MS;
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
+        clearTimer(roomId);
         await reveal(roomId, room.round);
         return;
       }
@@ -107,6 +114,16 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     return { id: r.rows[0].id, kind: r.rows[0].kind, departmentCode: null };
   }
 
+  /** Re-check signature/expiry and token_version on every command. */
+  async function revalidate(conn: Conn): Promise<Actor | null> {
+    try {
+      const payload = await verifySession(conn.token);
+      return actorFor(payload);
+    } catch {
+      return null;
+    }
+  }
+
   async function joinAndSend(conn: Conn, actor: Actor, code: string) {
     const state = await games.join(actor, code);
     conn.roomId = state.roomId;
@@ -124,9 +141,10 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
       return;
     }
 
+    const token = header.slice(7);
     let payload;
     try {
-      payload = await verifySession(header.slice(7));
+      payload = await verifySession(token);
     } catch {
       ws.close(4401, 'unauthorized');
       return;
@@ -137,7 +155,7 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
       return;
     }
 
-    const conn: Conn = { ws, accountId: actor.id, roomId: null };
+    const conn: Conn = { ws, accountId: actor.id, token, roomId: null };
     conns.set(ws, conn);
     send(ws, { type: 'hello', selfId: actor.id });
 
@@ -158,15 +176,23 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
         return send(ws, { type: 'error', message: 'bad json' });
       }
 
+      // Every command revalidates the session: password change or expiry closes
+      // an already-open connection instead of trusting the handshake actor.
+      const current = await revalidate(conn);
+      if (!current) {
+        ws.close(4401, 'session revoked');
+        return;
+      }
+
       try {
         if (msg.type === 'join') {
           if (!msg.code) return send(ws, { type: 'error', message: 'code required' });
-          return await joinAndSend(conn, actor, String(msg.code));
+          return await joinAndSend(conn, current, String(msg.code));
         }
         if (!conn.roomId) return send(ws, { type: 'error', message: 'join a room first' });
 
         if (msg.type === 'start') {
-          await games.start(actor, conn.roomId);
+          await games.start(current, conn.roomId);
           const state = await games.publicState(conn.roomId);
           broadcast(conn.roomId, { type: 'round', state });
           await ensureFlow(conn.roomId);
@@ -175,7 +201,7 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
 
         if (msg.type === 'answer') {
           const res = await games.answer(
-            actor,
+            current,
             conn.roomId,
             Number(msg.round),
             Number(msg.choice),
@@ -185,15 +211,18 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
             answered: res.answered,
             total: res.total,
           });
-          if (res.allAnswered) await reveal(conn.roomId, Number(msg.round));
+          if (res.allAnswered) {
+            clearTimer(conn.roomId);
+            await reveal(conn.roomId, Number(msg.round));
+          }
           return;
         }
 
         if (msg.type === 'state') {
           send(ws, {
             type: 'state',
-            state: await games.state(actor, conn.roomId),
-            selfId: actor.id,
+            state: await games.state(current, conn.roomId),
+            selfId: current.id,
           });
           return;
         }

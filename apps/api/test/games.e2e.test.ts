@@ -209,6 +209,17 @@ test('state restores whether the player already answered the current round', asy
   expect(nextRound.myChoice).toBeNull();
 });
 
+test('mid-game joins are closed; existing players can reconnect', async () => {
+  const a1 = await actorOf('a1');
+  const b1 = await actorOf('b1');
+  const room = await games.create(a1);
+  await games.start(a1, room.id);
+
+  await expect(games.join(b1, room.code)).rejects.toThrow(/started/);
+  const rejoin = await games.join(a1, room.code);
+  expect(rejoin.status).toBe('playing');
+});
+
 test('players can re-enter a finished room, others cannot', async () => {
   const a1 = await actorOf('a1');
   const b1 = await actorOf('b1');

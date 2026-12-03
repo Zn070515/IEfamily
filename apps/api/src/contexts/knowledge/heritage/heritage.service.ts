@@ -2,10 +2,16 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { pool, withTx } from '../../../platform/db';
 import type { SessionAccount } from '../../../platform/session-account';
 import { ProjectsAccessService } from '../../collaboration/projects/projects-access.service';
+import { isActive, latestMembership } from '../../membership/access';
 
 type AssetInput = { title: string; kind: 'link' | 'text'; content: string; note: string };
 type VersionInput = { kind: 'link' | 'text'; content: string; note: string };
 type RefInput = { assetId: string; version: number };
+type HandoverInput = {
+  summary: string;
+  refs: RefInput[];
+  successorDepartmentCode?: string | null;
+};
 
 @Injectable()
 export class HeritageService {
@@ -29,7 +35,7 @@ export class HeritageService {
   async createAsset(actor: SessionAccount, projectId: string, input: AssetInput) {
     await this.access.requireWrite(actor, projectId);
     const id = await withTx(async (c) => {
-      await this.access.lockActiveProject(c, projectId);
+      await this.access.lockActiveProject(c, projectId, actor.id);
       const a = await c.query(
         `INSERT INTO assets (project_id, title, created_by)
          VALUES ($1, $2, $3) RETURNING id`,
@@ -89,7 +95,7 @@ export class HeritageService {
 
     await withTx(async (c) => {
       await c.query('SELECT id FROM assets WHERE id = $1 FOR UPDATE', [assetId]);
-      await this.access.lockActiveProject(c, asset.project_id);
+      await this.access.lockActiveProject(c, asset.project_id, actor.id);
       const next = await c.query(
         'SELECT COALESCE(max(version), 0) + 1 AS v FROM asset_versions WHERE asset_id = $1',
         [assetId],
@@ -130,10 +136,16 @@ export class HeritageService {
   async createHandover(
     actor: SessionAccount,
     projectId: string,
-    input: { summary: string; refs: RefInput[] },
+    input: HandoverInput,
   ) {
     // Handover is the post-completion step, so project status is not required.
     const { project } = await this.access.requireActiveParticipant(actor, projectId);
+
+    const successor = input.successorDepartmentCode || null;
+    if (successor) {
+      const dept = await pool.query('SELECT 1 FROM departments WHERE code = $1', [successor]);
+      if (dept.rowCount === 0) throw new NotFoundException('successor department not found');
+    }
 
     for (const ref of input.refs) {
       const r = await pool.query(
@@ -147,9 +159,17 @@ export class HeritageService {
     }
 
     const r = await pool.query(
-      `INSERT INTO handover_packages (project_id, project_title, summary, refs, created_by)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [projectId, project.title, input.summary.trim(), JSON.stringify(input.refs), actor.id],
+      `INSERT INTO handover_packages
+         (project_id, project_title, summary, refs, successor_department_code, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [
+        projectId,
+        project.title,
+        input.summary.trim(),
+        JSON.stringify(input.refs),
+        successor,
+        actor.id,
+      ],
     );
     return this.getHandover(actor, r.rows[0].id);
   }
@@ -160,11 +180,27 @@ export class HeritageService {
       id: handover.id,
       projectId: handover.project_id,
       projectTitle: handover.project_title,
+      successorDepartmentCode: handover.successor_department_code || null,
+      successorDepartmentName: await this.successorName(handover.successor_department_code),
       summary: handover.summary,
       refs,
       createdBy: handover.created_by,
       createdAt: handover.created_at,
     };
+  }
+
+  private async successorName(code: string | null): Promise<string | null> {
+    if (!code) return null;
+    const r = await pool.query('SELECT name FROM departments WHERE code = $1', [code]);
+    return r.rows[0]?.name || null;
+  }
+
+  private async requireHandoverRead(actor: SessionAccount, projectId: string, successor: string | null) {
+    if (successor) {
+      const membership = await latestMembership(actor.id);
+      if (isActive(membership) && membership?.department_code === successor) return;
+    }
+    await this.access.requireRead(actor, projectId);
   }
 
   async listHandovers(actor: SessionAccount, projectId: string) {
@@ -181,14 +217,17 @@ export class HeritageService {
   async listVisibleHandovers(actor: SessionAccount) {
     // Project ownership stays in Collaboration; Knowledge only reads its own table.
     const ids = await this.access.readableProjectIds(actor);
-    if (ids.length === 0) return [];
+    const membership = await latestMembership(actor.id);
+    const dept = isActive(membership) ? membership?.department_code || null : null;
+    if (ids.length === 0 && !dept) return [];
 
     const r = await pool.query(
       `SELECT * FROM handover_packages
         WHERE project_id = ANY($1::uuid[])
+           OR ($2::text IS NOT NULL AND successor_department_code = $2)
         ORDER BY created_at DESC
         LIMIT 50`,
-      [ids],
+      [ids, dept],
     );
     const out = [];
     for (const row of r.rows) out.push(await this.handoverDetail(row));
@@ -198,7 +237,11 @@ export class HeritageService {
   async getHandover(actor: SessionAccount, id: string) {
     const r = await pool.query('SELECT * FROM handover_packages WHERE id = $1', [id]);
     if (r.rowCount === 0) throw new NotFoundException('handover not found');
-    await this.access.requireRead(actor, r.rows[0].project_id);
+    await this.requireHandoverRead(
+      actor,
+      r.rows[0].project_id,
+      r.rows[0].successor_department_code,
+    );
     return this.handoverDetail(r.rows[0]);
   }
 }

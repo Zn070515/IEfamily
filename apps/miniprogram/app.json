@@ -21,7 +21,8 @@
     "pages/handovers/handovers",
     "pages/handover/handover",
     "pages/memories/memories",
-    "pages/memory-create/memory-create"
+    "pages/memory-create/memory-create",
+    "pages/memory/memory"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

@@ -1,0 +1,39 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <block wx:if="{{item}}">
+    <view class="card">
+      <view class="row">
+        <view class="title">{{item.title}}</view>
+        <view class="badge {{item.kind === 'game' ? 'badge-pending' : 'badge-active'}}">
+          {{item.kind === 'game' ? '活动' : '传帮带'}}
+        </view>
+      </view>
+      <view class="muted" style="margin-top: 6rpx;">
+        {{dateText}} · {{item.participantsText}}
+      </view>
+    </view>
+
+    <view class="card" wx:for="{{contributions}}" wx:key="accountId">
+      <view class="row">
+        <view style="font-weight: 600;">{{item.displayName}}</view>
+        <view class="muted">{{item.mine ? '我的视角' : ''}}</view>
+      </view>
+      <view style="margin-top: 6rpx;">{{item.summary}}</view>
+    </view>
+
+    <view class="card">
+      <view class="title" style="font-size: 30rpx;">补充我的视角</view>
+      <view class="muted">同一段经历可以有不同记录，互不覆盖</view>
+      <textarea
+        class="input"
+        style="margin-top: 16rpx;"
+        value="{{mySummary}}"
+        bindinput="onSummary"
+        placeholder="写下你的感受或收获"
+      />
+      <button class="btn" loading="{{saving}}" bindtap="submit">保存我的视角</button>
+    </view>
+  </block>
+</view>

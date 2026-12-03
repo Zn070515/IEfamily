@@ -131,6 +131,12 @@
           <view class="label">交接说明</view>
           <textarea class="input" value="{{handoverSummary}}" bindinput="onHandoverSummary" placeholder="给下一届的经验与注意事项" />
         </view>
+        <view class="field">
+          <view class="label">后继部门（可选，授予其现任成员只读访问）</view>
+          <picker mode="selector" range="{{successorOptions}}" value="{{successorIndex}}" bindchange="onSuccessor">
+            <view class="input">{{successorOptions[successorIndex]}}</view>
+          </picker>
+        </view>
         <button class="btn" loading="{{savingHandover}}" bindtap="createHandover">
           用当前各资产最新版本创建交接包
         </button>

@@ -33,13 +33,15 @@ export class MemoryService {
     actor: SessionAccount,
     summary: string,
   ) {
+    const occurredAt = source.at ? new Date(source.at as string) : new Date();
+
     const inserted = await withTx(async (c) => {
       const ins = await c.query(
-        `INSERT INTO memories (kind, source_type, source_id, title, summary, created_by)
+        `INSERT INTO memories (kind, source_type, source_id, title, occurred_at, created_by)
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (source_type, source_id) DO NOTHING
          RETURNING id`,
-        [kind, sourceType, sourceId, source.title, summary.trim(), actor.id],
+        [kind, sourceType, sourceId, source.title, occurredAt, actor.id],
       );
       if (ins.rowCount === 0) return null;
 
@@ -51,6 +53,11 @@ export class MemoryService {
           [memoryId, accountId],
         );
       }
+      await c.query(
+        `INSERT INTO memory_contributions (memory_id, account_id, summary)
+         VALUES ($1, $2, $3)`,
+        [memoryId, actor.id, summary.trim()],
+      );
       await writeAudit(actor.id, 'MEMORY_RECORDED', 'memory', memoryId, {
         kind,
         sourceType,
@@ -60,7 +67,7 @@ export class MemoryService {
     });
 
     if (inserted) return this.get(actor, inserted);
-    // Idempotent: the source already has a frozen memory; return it unchanged.
+    // Idempotent: the shared fact already exists; each participant adds their own view.
     const existing = await pool.query(
       'SELECT id FROM memories WHERE source_type = $1 AND source_id = $2',
       [sourceType, sourceId],
@@ -69,28 +76,37 @@ export class MemoryService {
     return this.get(actor, existing.rows[0].id);
   }
 
+  async addContribution(actor: SessionAccount, memoryId: string, summary: string) {
+    await readContext(actor);
+    const member = await pool.query(
+      'SELECT 1 FROM memory_participants WHERE memory_id = $1 AND account_id = $2',
+      [memoryId, actor.id],
+    );
+    if (member.rowCount === 0) throw new ForbiddenException('not a memory participant');
+
+    await pool.query(
+      `INSERT INTO memory_contributions (memory_id, account_id, summary)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (memory_id, account_id) DO UPDATE
+         SET summary = EXCLUDED.summary, updated_at = now()`,
+      [memoryId, actor.id, summary.trim()],
+    );
+    await writeAudit(actor.id, 'MEMORY_CONTRIBUTED', 'memory', memoryId);
+    return this.get(actor, memoryId);
+  }
+
   async list(actor: SessionAccount) {
     await readContext(actor);
     const r = await pool.query(
-      `SELECT m.id, m.kind, m.title, m.summary, m.created_at,
-              array_agg(a.display_name ORDER BY a.display_name) AS participant_names
-         FROM memories m
+      `SELECT m.id FROM memories m
          JOIN memory_participants me ON me.memory_id = m.id AND me.account_id = $1
-         JOIN memory_participants allp ON allp.memory_id = m.id
-         JOIN accounts a ON a.id = allp.account_id
-        GROUP BY m.id
-        ORDER BY m.created_at DESC
+        ORDER BY m.occurred_at DESC
         LIMIT 50`,
       [actor.id],
     );
-    return r.rows.map((x) => ({
-      id: x.id,
-      kind: x.kind,
-      title: x.title,
-      summary: x.summary,
-      createdAt: x.created_at,
-      participants: x.participant_names,
-    }));
+    const out = [];
+    for (const row of r.rows) out.push(await this.get(actor, row.id));
+    return out;
   }
 
   async get(actor: SessionAccount, id: string) {
@@ -102,13 +118,18 @@ export class MemoryService {
     if (member.rowCount === 0) throw new ForbiddenException('not a memory participant');
 
     const r = await pool.query(
-      `SELECT m.id, m.kind, m.title, m.summary, m.created_at,
-              array_agg(a.display_name ORDER BY a.display_name) AS participant_names
-         FROM memories m
-         JOIN memory_participants allp ON allp.memory_id = m.id
-         JOIN accounts a ON a.id = allp.account_id
-        WHERE m.id = $1
-        GROUP BY m.id`,
+      `SELECT m.id, m.kind, m.title, m.occurred_at, m.created_at,
+              (SELECT json_agg(json_build_object(
+                        'accountId', c.account_id,
+                        'displayName', a.display_name,
+                        'summary', c.summary,
+                        'updatedAt', c.updated_at) ORDER BY c.created_at)
+                 FROM memory_contributions c JOIN accounts a ON a.id = c.account_id
+                WHERE c.memory_id = m.id) AS contributions,
+              (SELECT array_agg(a2.display_name ORDER BY a2.display_name)
+                 FROM memory_participants mp JOIN accounts a2 ON a2.id = mp.account_id
+                WHERE mp.memory_id = m.id) AS participant_names
+         FROM memories m WHERE m.id = $1`,
       [id],
     );
     if (r.rowCount === 0) throw new NotFoundException('memory not found');
@@ -117,9 +138,10 @@ export class MemoryService {
       id: x.id,
       kind: x.kind,
       title: x.title,
-      summary: x.summary,
+      occurredAt: x.occurred_at,
       createdAt: x.created_at,
-      participants: x.participant_names,
+      participants: x.participant_names || [],
+      contributions: x.contributions || [],
     };
   }
 }

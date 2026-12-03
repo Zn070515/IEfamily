@@ -107,7 +107,14 @@ const OWNERSHIP = {
   collaboration: ['projects', 'project_participants', 'tasks', 'work_items'],
   composition: ['department_layouts', 'modules'],
   experience: ['game_rooms', 'game_players', 'game_answers'],
-  knowledge: ['assets', 'asset_versions', 'handover_packages', 'memories', 'memory_participants'],
+  knowledge: [
+    'assets',
+    'asset_versions',
+    'handover_packages',
+    'memories',
+    'memory_participants',
+    'memory_contributions',
+  ],
 };
 const SHARED_READ = new Set(['accounts', 'memberships', 'departments']);
 const ALL_TABLES = new Set([

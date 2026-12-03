@@ -8,14 +8,14 @@
   <view wx:if="{{loading}}" class="card muted">加载中…</view>
   <view wx:elif="{{items.length === 0}}" class="card muted">还没有共同记忆</view>
 
-  <view class="card" wx:for="{{items}}" wx:key="id">
+  <view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
     <view class="row">
       <view class="title" style="font-size: 30rpx;">{{item.title}}</view>
       <view class="badge {{item.kind === 'game' ? 'badge-pending' : 'badge-active'}}">
         {{item.kind === 'game' ? '活动' : '传帮带'}}
       </view>
     </view>
-    <view style="margin-top: 8rpx;">{{item.summary}}</view>
-    <view class="muted" style="margin-top: 8rpx;">{{item.participantsText}}</view>
+    <view class="muted" style="margin-top: 4rpx;">{{item.dateText}} · {{item.participantsText}}</view>
+    <view style="margin-top: 8rpx; white-space: pre-wrap;">{{item.preview}}</view>
   </view>
 </view>

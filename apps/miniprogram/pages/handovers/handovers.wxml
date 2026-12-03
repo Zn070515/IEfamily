@@ -12,5 +12,6 @@
     <view class="title" style="font-size: 30rpx;">{{item.projectTitle}}</view>
     <view class="muted">{{item.summary}}</view>
     <view class="muted" style="margin-top: 6rpx;">固定引用 {{item.refs.length}} 项</view>
+    <view wx:if="{{item.successorDepartmentName}}" class="muted">后继部门：{{item.successorDepartmentName}}</view>
   </view>
 </view>
