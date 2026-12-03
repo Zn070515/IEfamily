@@ -16,7 +16,8 @@
 | 0010 生命周期/事务/所有权 | Accepted | `projects-access`、`games.service`、`check-boundaries` | 项目锁、游戏结算、所有权门禁 | 事件/订阅契约 |
 | 0011 ArtFlow 经验 | Accepted | 交接快照、锁后校验 | `heritage.e2e` 快照用例 | OCC、outbox、读面声明 |
 | 0012 待办/文件/锚点 | Accepted（预览） | `contexts/discovery`、`asset_files`、`anchors` | `inbox`/`files`/`anchors` e2e | 锚点治理 U-05 |
-| 0013 文件存储防御 | Accepted（预览） | `file-storage.ts`、配额/限流、Caddy 限制 | `files`/`files-limits` e2e、预览冒烟 | ClamAV 未启用、备份需 cron |
+| 0013 文件存储防御 | Accepted（预览） | `file-storage.ts`、配额/限流、Caddy 限制 | `files`/`files-limits` e2e、预览冒烟 | 异地备份 |
+| 0014 ClamAV 与备份调度 | Accepted（预览） | compose `clamav`、服务器 crontab | EICAR 400、备份产物 | 签名更新失败时上传不可用 |
 
 ## 本轮（第三轮评审后）补充
 

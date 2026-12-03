@@ -14,6 +14,21 @@ services:
       timeout: 3s
       retries: 20
 
+  clamav:
+    image: docker.m.daocloud.io/clamav/clamav:stable
+    restart: unless-stopped
+    # Signature database needs ~1 GiB RSS; cap it so a runaway scan cannot
+    # starve db/api on the 4 GiB preview host.
+    mem_limit: 1400m
+    volumes:
+      - ieh_clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 300s
+
   api:
     build: ../apps/api
     restart: unless-stopped
@@ -30,6 +45,9 @@ services:
       ACCOUNT_DAILY_UPLOAD_COUNT: ${ACCOUNT_DAILY_UPLOAD_COUNT:-200}
       DOWNLOAD_RATE_PER_MINUTE: ${DOWNLOAD_RATE_PER_MINUTE:-60}
       MIN_FREE_BYTES: ${MIN_FREE_BYTES:-536870912}
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-1}
       PORT: "3000"
     security_opt:
       - no-new-privileges:true
@@ -39,6 +57,8 @@ services:
       - ieh_uploads:/app/data/uploads
     depends_on:
       db:
+        condition: service_healthy
+      clamav:
         condition: service_healthy
 
   proxy:
@@ -61,3 +81,4 @@ volumes:
   ieh_pgdata:
   ieh_caddy_data:
   ieh_uploads:
+  ieh_clamav_db:

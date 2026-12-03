@@ -563,7 +563,14 @@ migrations/  seed/
 - **可选扫描**：支持 ClamAV `zINSTREAM`；配置后默认失败即拒绝。预览未启用（内存预算）。
 - **运维**：`infra/backup.sh`（db dump + uploads + sha256，保留 14 天）已在服务器执行一次并验证产物；`scripts/uploads-maintenance.mjs --verify/--prune` 已进镜像并验证 1 行 0 问题；API 容器 `no-new-privileges` + `cap_drop: ALL`。
 - 测试：24 个测试文件 105 个用例通过（新增伪造类型、NUL、路径名、单文件上限、项目配额、下载限流）；边界 74 文件 / 18 迁移。
-- 预览验证：`login 201 / valid txt 201 / spoofed png 400 / download 200 (sandbox, nosniff) / 13MB 413`；冒烟数据已清理。备份 cron 尚未安装。
+- 预览验证：`login 201 / valid txt 201 / spoofed png 400 / download 200 (sandbox, nosniff) / 13MB 413`；冒烟数据已清理。
+
+### E-31 ClamAV 启用与备份调度（2026-12-03）
+
+- 新增 `clamav` 服务（`clamav/clamav:stable`，独立签名卷，1400 MiB 内存上限，`clamdcheck.sh` 健康检查）；API `depends_on: service_healthy`，配置 `CLAMAV_REQUIRED=1`，扫描不可用时上传返回 503 而不是放行。
+- 端到端验证：干净文本上传 201；EICAR 文本 400 `file failed malware scan`；容器重启并加内存上限后再次验证同样结果。ClamAV 常驻约 964 MiB，宿主剩余约 1.6 GB + 4 GB swap。
+- 备份 cron 已安装到 `ecs-user`：`15 4 * * * /home/ecs-user/ieh-preview/infra/backup.sh >> /home/ecs-user/ieh-backups/backup.log 2>&1`，`cron` 服务为 active；备份产物权限 0600。
+- 风险：首次 `freshclam` 需下载签名库；ClamAV 崩溃时上传按失败关闭，需重启容器恢复；2c4g 余量仍偏紧，后续应按真实并发复测。
 
 ### ADR
 
