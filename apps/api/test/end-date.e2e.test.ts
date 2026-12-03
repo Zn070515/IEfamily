@@ -63,4 +63,15 @@ test('end date revokes write and keeps read', async () => {
   const read = await request(app).get('/work/dept-a').set('authorization', `Bearer ${a1}`);
   expect(read.status).toBe(200);
   expect(read.body.readOnly).toBe(true);
+
+  const me = await request(app).get('/me').set('authorization', `Bearer ${a1}`);
+  expect(me.body.membership.status).toBe('ended');
+
+  const b1 = await login('b1');
+  const search = await request(app)
+    .get('/members?q=A1')
+    .set('authorization', `Bearer ${b1}`);
+  const found = search.body.find((m: any) => m.displayName === 'A1');
+  expect(found).toBeTruthy();
+  expect(found.current).toBe(false);
 });

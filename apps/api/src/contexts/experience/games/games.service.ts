@@ -68,6 +68,7 @@ export class GamesService {
   }
 
   async state(actor: SessionAccount, roomId: string) {
+    await requireCulturalMember(actor);
     const state = await this.publicState(roomId);
     const isPlayer = state.players.some((p) => p.id === actor.id);
     if (!isPlayer && state.status !== 'waiting') {
@@ -118,63 +119,80 @@ export class GamesService {
     }
     const picked = indexes.slice(0, QUESTION_COUNT);
 
-    await pool.query(
+    const started = await pool.query(
       `UPDATE game_rooms
           SET status = 'playing', phase = 'answering', round = 1,
               question_indexes = $2, last_result = NULL,
               answer_deadline = now() + interval '20 seconds'
-        WHERE id = $1`,
+        WHERE id = $1 AND status = 'waiting'
+        RETURNING id`,
       [roomId, picked],
     );
+    if (started.rowCount === 0) throw new ConflictException('room already started');
     return this.state(actor, roomId);
   }
 
   async answer(actor: SessionAccount, roomId: string, round: number, choice: number) {
     await requireCulturalMember(actor);
-    const room = await this.room(roomId);
-    if (room.status !== 'playing' || room.phase !== 'answering') {
-      throw new ConflictException('not accepting answers');
-    }
-    if (round !== room.round) throw new ConflictException('wrong round');
 
-    const player = await pool.query(
-      'SELECT 1 FROM game_players WHERE room_id = $1 AND account_id = $2',
-      [roomId, actor.id],
-    );
-    if (player.rowCount === 0) throw new ForbiddenException('not a player in this room');
+    return withTx(async (c) => {
+      // Lock the room so answers serialize with start/reveal/advance.
+      const roomResult = await c.query(
+        'SELECT * FROM game_rooms WHERE id = $1 FOR UPDATE',
+        [roomId],
+      );
+      if (roomResult.rowCount === 0) throw new NotFoundException('room not found');
+      const room = roomResult.rows[0];
 
-    const inserted = await pool.query(
-      `INSERT INTO game_answers (room_id, round, account_id, choice)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (room_id, round, account_id) DO NOTHING
-       RETURNING choice`,
-      [roomId, round, actor.id, choice],
-    );
-    const total = await pool.query(
-      'SELECT count(*)::int AS n FROM game_players WHERE room_id = $1',
-      [roomId],
-    );
-    const answered = await pool.query(
-      'SELECT count(*)::int AS n FROM game_answers WHERE room_id = $1 AND round = $2',
-      [roomId, round],
-    );
-    return {
-      duplicate: inserted.rowCount === 0,
-      answered: answered.rows[0].n,
-      total: total.rows[0].n,
-      allAnswered: answered.rows[0].n >= total.rows[0].n,
-    };
+      if (room.status !== 'playing' || room.phase !== 'answering') {
+        throw new ConflictException('not accepting answers');
+      }
+      if (round !== room.round) throw new ConflictException('wrong round');
+      if (room.answer_deadline && new Date(room.answer_deadline).getTime() <= Date.now()) {
+        throw new ConflictException('round closed');
+      }
+
+      const player = await c.query(
+        'SELECT 1 FROM game_players WHERE room_id = $1 AND account_id = $2',
+        [roomId, actor.id],
+      );
+      if (player.rowCount === 0) throw new ForbiddenException('not a player in this room');
+
+      const inserted = await c.query(
+        `INSERT INTO game_answers (room_id, round, account_id, choice)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (room_id, round, account_id) DO NOTHING
+         RETURNING choice`,
+        [roomId, round, actor.id, choice],
+      );
+      const total = await c.query(
+        'SELECT count(*)::int AS n FROM game_players WHERE room_id = $1',
+        [roomId],
+      );
+      const answered = await c.query(
+        'SELECT count(*)::int AS n FROM game_answers WHERE room_id = $1 AND round = $2',
+        [roomId, round],
+      );
+      return {
+        duplicate: inserted.rowCount === 0,
+        answered: answered.rows[0].n,
+        total: total.rows[0].n,
+        allAnswered: answered.rows[0].n >= total.rows[0].n,
+      };
+    });
   }
 
-  async reveal(actor: SessionAccount | null, roomId: string) {
+  async reveal(actor: SessionAccount | null, roomId: string, expectedRound?: number) {
     // Claim, score and persist in one transaction: a crash mid-way rolls back the
-    // claim, so a retry can still settle the round exactly once.
+    // claim, so a retry can still settle the round exactly once. A stale timer can
+    // only settle the round it was scheduled for.
     return withTx(async (c) => {
       const claimed = await c.query(
         `UPDATE game_rooms SET phase = 'revealed'
           WHERE id = $1 AND phase = 'answering' AND status = 'playing'
+            AND ($2::int IS NULL OR round = $2)
           RETURNING *`,
-        [roomId],
+        [roomId, expectedRound ?? null],
       );
       if (!claimed.rowCount) {
         const current = await c.query(

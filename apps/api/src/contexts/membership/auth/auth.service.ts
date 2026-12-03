@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { z } from 'zod';
 import { pool } from '../../../platform/db';
 import { hashPassword, verifyPassword } from './password';
@@ -25,21 +25,42 @@ const WechatBody = z.object({
 
 @Injectable()
 export class AuthService {
+  private readonly failures = new Map<string, { count: number; first: number }>();
+  private static readonly WINDOW_MS = 10 * 60 * 1000;
+  private static readonly MAX_FAILURES = 10;
+
   async login(body: unknown) {
     const parsed = LoginBody.safeParse(body);
     if (!parsed.success) throw new UnauthorizedException('bad credentials');
 
+    const key = parsed.data.username;
+    const now = Date.now();
+    const recent = this.failures.get(key);
+    if (
+      recent &&
+      now - recent.first < AuthService.WINDOW_MS &&
+      recent.count >= AuthService.MAX_FAILURES
+    ) {
+      throw new HttpException('too many login attempts', 429);
+    }
+
     const r = await pool.query(
-      `SELECT id, username, password_hash, kind, display_name, department_code
+      `SELECT id, username, password_hash, kind, display_name, department_code, token_version
          FROM accounts WHERE username = $1`,
-      [parsed.data.username],
+      [key],
     );
     const row = r.rows[0];
     if (!row || !verifyPassword(parsed.data.password, row.password_hash)) {
+      const next =
+        recent && now - recent.first < AuthService.WINDOW_MS
+          ? { count: recent.count + 1, first: recent.first }
+          : { count: 1, first: now };
+      this.failures.set(key, next);
       throw new UnauthorizedException('bad credentials');
     }
+    this.failures.delete(key);
 
-    const token = await signSession({ sub: row.id, kind: row.kind });
+    const token = await signSession({ sub: row.id, kind: row.kind, ver: row.token_version });
     return {
       token,
       account: {
@@ -71,7 +92,16 @@ export class AuthService {
       kind: account.kind,
       departmentCode: account.departmentCode,
       membership: row?.department_code
-        ? { departmentCode: row.department_code, status: row.status, endsAt: row.ends_at }
+        ? {
+            departmentCode: row.department_code,
+            status:
+              row.status === 'active' &&
+              row.ends_at &&
+              new Date(row.ends_at).getTime() <= Date.now()
+                ? 'ended'
+                : row.status,
+            endsAt: row.ends_at,
+          }
         : null,
     };
   }
@@ -84,12 +114,18 @@ export class AuthService {
       throw new UnauthorizedException('current password is incorrect');
     }
 
-    await pool.query('UPDATE accounts SET password_hash = $2 WHERE id = $1', [
-      account.id,
-      hashPassword(parsed.newPassword),
-    ]);
+    const updated = await pool.query(
+      `UPDATE accounts SET password_hash = $2, token_version = token_version + 1
+        WHERE id = $1 RETURNING token_version, kind`,
+      [account.id, hashPassword(parsed.newPassword)],
+    );
     await writeAudit(account.id, 'PASSWORD_CHANGED', 'account', account.id);
-    return { ok: true };
+    const token = await signSession({
+      sub: account.id,
+      kind: updated.rows[0].kind,
+      ver: updated.rows[0].token_version,
+    });
+    return { ok: true, token };
   }
 
   async wechatLogin(body: unknown) {
@@ -157,14 +193,14 @@ export class AuthService {
     }
 
     const account = await pool.query(
-      `SELECT id, username, kind, display_name, department_code
+      `SELECT id, username, kind, display_name, department_code, token_version
          FROM accounts WHERE id = $1`,
       [accountId],
     );
     if (account.rowCount === 0) throw new UnauthorizedException('account not found');
 
     const acc = account.rows[0];
-    const token = await signSession({ sub: acc.id, kind: acc.kind });
+    const token = await signSession({ sub: acc.id, kind: acc.kind, ver: acc.token_version });
     return {
       bound: true,
       token,

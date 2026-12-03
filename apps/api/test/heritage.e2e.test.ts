@@ -81,6 +81,29 @@ test('assets have versions and fixed handover references do not drift', async ()
   expect(visible.body.some((h: any) => h.id === handover.body.id)).toBe(true);
 });
 
+test('handover can be created after the project is completed', async () => {
+  const a1 = await login('a1');
+  const projectId = await createProject(a1, 'public');
+
+  const asset = await request(app)
+    .post(`/projects/${projectId}/assets`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '赛后总结', kind: 'text', content: 'V1', note: '' });
+  expect(asset.status).toBe(201);
+
+  const complete = await request(app)
+    .post(`/projects/${projectId}/complete`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(complete.status).toBe(201);
+
+  const handover = await request(app)
+    .post(`/projects/${projectId}/handovers`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ summary: '结项后交接', refs: [{ assetId: asset.body.id, version: 1 }] });
+  expect(handover.status).toBe(201);
+  expect(handover.body.refs[0].content).toBe('V1');
+});
+
 test('internal project assets are hidden from non-participants', async () => {
   const a1 = await login('a1');
   const b1 = await login('b1');

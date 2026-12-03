@@ -32,13 +32,16 @@ export class AuthGuard implements CanActivate {
     }
 
     const r = await pool.query(
-      `SELECT id, username, display_name, kind, department_code
+      `SELECT id, username, display_name, kind, department_code, token_version
          FROM accounts WHERE id = $1`,
       [payload.sub],
     );
     if (r.rowCount === 0) throw new UnauthorizedException('account not found');
 
     const row = r.rows[0];
+    if ((payload.ver ?? 0) !== row.token_version) {
+      throw new UnauthorizedException('session revoked');
+    }
     req.account = {
       id: row.id,
       username: row.username,

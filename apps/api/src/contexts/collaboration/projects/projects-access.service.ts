@@ -52,4 +52,13 @@ export class ProjectsAccessService {
     if (project.status !== 'active') throw new ConflictException('project is not active');
     return { project, role };
   }
+
+  /** Current participant regardless of project status (for post-completion handover). */
+  async requireActiveParticipant(actor: SessionAccount, projectId: string) {
+    await requireActiveMember(actor);
+    const project = await this.projectOrThrow(projectId);
+    const role = await this.isParticipant(actor.id, projectId);
+    if (!role) throw new ForbiddenException('not a project participant');
+    return { project, role };
+  }
 }

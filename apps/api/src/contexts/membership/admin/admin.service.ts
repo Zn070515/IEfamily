@@ -27,7 +27,10 @@ export class AdminService {
         kind: x.kind,
         departmentCode: x.department_code,
         departmentName: x.department_name,
-        status: x.status,
+        status:
+          x.status === 'active' && x.ends_at && new Date(x.ends_at).getTime() <= Date.now()
+            ? 'ended'
+            : x.status,
         startsAt: x.starts_at,
         endsAt: x.ends_at,
       }))
@@ -41,10 +44,15 @@ export class AdminService {
   async setEndDate(actor: SessionAccount, accountId: string, endsAt: string) {
     if (actor.kind !== 'admin') throw new ForbiddenException('admin only');
 
+    const alreadyPast = new Date(endsAt).getTime() <= Date.now();
     const r = await pool.query(
-      `UPDATE memberships SET ends_at = $2
-        WHERE account_id = $1 AND status = 'active'
-        RETURNING id, account_id, department_code, ends_at`,
+      alreadyPast
+        ? `UPDATE memberships SET ends_at = $2, status = 'ended', ended_at = now()
+            WHERE account_id = $1 AND status = 'active'
+            RETURNING id, account_id, department_code, ends_at, status`
+        : `UPDATE memberships SET ends_at = $2
+            WHERE account_id = $1 AND status = 'active'
+            RETURNING id, account_id, department_code, ends_at, status`,
       [accountId, endsAt],
     );
     if (r.rowCount === 0) throw new ForbiddenException('no active membership');

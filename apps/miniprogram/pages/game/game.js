@@ -40,7 +40,8 @@ Page({
   connect() {
     const token = wx.getStorageSync('ieh_token') || '';
     const task = wx.connectSocket({
-      url: `${API_WS}?token=${encodeURIComponent(token)}&code=${encodeURIComponent(this.data.code)}`
+      url: `${API_WS}?code=${encodeURIComponent(this.data.code)}`,
+      header: { authorization: `Bearer ${token}` }
     });
     this.task = task;
 

@@ -41,6 +41,17 @@ test('password can be changed and old password stops working', async () => {
     .set('authorization', `Bearer ${token}`)
     .send({ currentPassword: 'pass-a1', newPassword: 'new-pass-1' });
   expect(ok.status).toBe(201);
+  expect(ok.body.token).toBeTruthy();
+
+  const revoked = await request(app)
+    .get('/me')
+    .set('authorization', `Bearer ${token}`);
+  expect(revoked.status).toBe(401);
+
+  const refreshed = await request(app)
+    .get('/me')
+    .set('authorization', `Bearer ${ok.body.token}`);
+  expect(refreshed.status).toBe(200);
 
   const oldLogin = await request(app)
     .post('/auth/login')
@@ -51,6 +62,17 @@ test('password can be changed and old password stops working', async () => {
     .post('/auth/login')
     .send({ username: 'a1', password: 'new-pass-1' });
   expect(newLogin.status).toBe(201);
+});
+
+test('repeated failures are throttled', async () => {
+  let last = 0;
+  for (let i = 0; i < 11; i += 1) {
+    const res = await request(app)
+      .post('/auth/login')
+      .send({ username: 'ghost', password: 'nope' });
+    last = res.status;
+  }
+  expect(last).toBe(429);
 });
 
 test('wrong password and missing token are rejected', async () => {

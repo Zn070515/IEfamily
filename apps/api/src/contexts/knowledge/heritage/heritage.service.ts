@@ -31,10 +31,12 @@ export class HeritageService {
     await this.access.requireWrite(actor, projectId);
     const id = await withTx(async (c) => {
       const a = await c.query(
-        `INSERT INTO assets (project_id, title, created_by) VALUES ($1, $2, $3)
+        `INSERT INTO assets (project_id, title, created_by)
+         SELECT $1, $2, $3 FROM projects WHERE id = $1 AND status = 'active'
          RETURNING id`,
         [projectId, input.title.trim(), actor.id],
       );
+      if (a.rowCount === 0) throw new ConflictException('project is not active');
       await c.query(
         `INSERT INTO asset_versions (asset_id, version, kind, content, note, created_by)
          VALUES ($1, 1, $2, $3, $4, $5)`,
@@ -89,6 +91,13 @@ export class HeritageService {
 
     await withTx(async (c) => {
       await c.query('SELECT id FROM assets WHERE id = $1 FOR UPDATE', [assetId]);
+      const project = await c.query(
+        'SELECT status FROM projects WHERE id = $1 FOR SHARE',
+        [asset.project_id],
+      );
+      if (project.rows[0]?.status !== 'active') {
+        throw new ConflictException('project is not active');
+      }
       const next = await c.query(
         'SELECT COALESCE(max(version), 0) + 1 AS v FROM asset_versions WHERE asset_id = $1',
         [assetId],
@@ -131,7 +140,8 @@ export class HeritageService {
     projectId: string,
     input: { summary: string; refs: RefInput[] },
   ) {
-    await this.access.requireWrite(actor, projectId);
+    // Handover is the post-completion step, so project status is not required.
+    await this.access.requireActiveParticipant(actor, projectId);
 
     for (const ref of input.refs) {
       const r = await pool.query(

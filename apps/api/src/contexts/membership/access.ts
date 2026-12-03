@@ -23,6 +23,21 @@ export function isActive(m: MembershipRow | null): boolean {
   return true;
 }
 
+/**
+ * Single source of truth for member state. A row stored as `active` whose end
+ * date has passed is effectively `ended`, regardless of whether a background
+ * job has flipped the stored status.
+ */
+export function effectiveStatus(
+  m: MembershipRow | null,
+): 'pending' | 'active' | 'ended' | null {
+  if (!m) return null;
+  if (m.status === 'active' && m.ends_at && new Date(m.ends_at).getTime() <= Date.now()) {
+    return 'ended';
+  }
+  return m.status;
+}
+
 /** Rejects pending members and accounts with no membership (observers excepted). */
 export async function readContext(actor: SessionAccount) {
   const membership = await latestMembership(actor.id);

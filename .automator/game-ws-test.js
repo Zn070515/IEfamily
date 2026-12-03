@@ -27,7 +27,8 @@ async function api(pathname, options = {}) {
 
 function connect(token, code) {
   const ws = new WebSocket(
-    BASE.replace('https://', 'wss://') + `/ws/game?token=${encodeURIComponent(token)}&code=${code}`,
+    BASE.replace('https://', 'wss://') + `/ws/game?code=${code}`,
+    { headers: { authorization: `Bearer ${token}` } },
   );
   const queue = [];
   ws.on('message', (raw) => {

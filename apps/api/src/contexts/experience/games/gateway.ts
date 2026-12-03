@@ -36,13 +36,13 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     }
   }
 
-  function armAnswerTimer(roomId: string, delayMs: number = ANSWER_MS) {
+  function armAnswerTimer(roomId: string, round: number, delayMs: number = ANSWER_MS) {
     clearTimer(roomId);
     timers.set(
       roomId,
       setTimeout(() => {
         timers.delete(roomId);
-        reveal(roomId).catch((e) => console.error('game reveal failed', e));
+        reveal(roomId, round).catch((e) => console.error('game reveal failed', e));
       }, Math.max(0, delayMs)),
     );
   }
@@ -58,9 +58,9 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     );
   }
 
-  async function reveal(roomId: string) {
+  async function reveal(roomId: string, expectedRound?: number) {
     clearTimer(roomId);
-    const res = await games.reveal(null, roomId);
+    const res = await games.reveal(null, roomId, expectedRound);
     if (res.skipped) return;
     broadcast(roomId, {
       type: 'result',
@@ -88,10 +88,10 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
         : Date.now() + ANSWER_MS;
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
-        await reveal(roomId);
+        await reveal(roomId, room.round);
         return;
       }
-      if (!timers.has(roomId)) armAnswerTimer(roomId, remaining);
+      if (!timers.has(roomId)) armAnswerTimer(roomId, room.round, remaining);
     } else if (room.phase === 'revealed' && !timers.has(roomId)) {
       armAdvance(roomId);
     }
@@ -114,11 +114,15 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
 
   wss.on('connection', async (ws: WebSocket, req: any) => {
     const url = new URL(req.url || '', 'http://localhost');
-    const token = url.searchParams.get('token') || '';
+    const header = String(req.headers?.authorization || '');
+    if (!header.startsWith('Bearer ')) {
+      ws.close(4401, 'unauthorized');
+      return;
+    }
 
     let payload;
     try {
-      payload = await verifySession(token);
+      payload = await verifySession(header.slice(7));
     } catch {
       ws.close(4401, 'unauthorized');
       return;
@@ -177,7 +181,7 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
             answered: res.answered,
             total: res.total,
           });
-          if (res.allAnswered) await reveal(conn.roomId);
+          if (res.allAnswered) await reveal(conn.roomId, Number(msg.round));
           return;
         }
 

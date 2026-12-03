@@ -75,7 +75,7 @@ test('only the host starts and only players answer the current round', async () 
   const again = await games.answer(a1, room.id, 1, 2);
   expect(again.duplicate).toBe(true);
 
-  await expect(games.state(a2, room.id)).rejects.toThrow(/player/);
+  await expect(games.state(a2, room.id)).rejects.toThrow(/pending|player|verified/);
 });
 
 test('concurrent reveal settles exactly once', async () => {
@@ -140,6 +140,54 @@ test('reveal rolls back completely when scoring fails', async () => {
     await pool.query('DROP TRIGGER IF EXISTS fail_game_score_trg ON game_players');
     await pool.query('DROP FUNCTION IF EXISTS fail_game_score()');
   }
+});
+
+test('answers after the persisted deadline are rejected', async () => {
+  const a1 = await actorOf('a1');
+  const room = await games.create(a1);
+  await games.start(a1, room.id);
+
+  await pool.query(
+    `UPDATE game_rooms SET answer_deadline = now() - interval '1 second' WHERE id = $1`,
+    [room.id],
+  );
+
+  await expect(games.answer(a1, room.id, 1, 0)).rejects.toThrow(/closed/);
+});
+
+test('a stale settlement cannot close the current round', async () => {
+  const a1 = await actorOf('a1');
+  const room = await games.create(a1);
+  await games.start(a1, room.id);
+  await games.answer(a1, room.id, 1, 0);
+
+  const stale = await games.reveal(null, room.id, 2);
+  expect(stale.skipped).toBe(true);
+
+  const state = await games.publicState(room.id);
+  expect(state.phase).toBe('answering');
+  expect(state.round).toBe(1);
+});
+
+test('concurrent starts settle once', async () => {
+  const a1 = await actorOf('a1');
+  const room = await games.create(a1);
+
+  const results = await Promise.allSettled([
+    games.start(a1, room.id),
+    games.start(a1, room.id),
+  ]);
+  const fulfilled = results.filter((r) => r.status === 'fulfilled').length;
+  const rejected = results.filter((r) => r.status === 'rejected').length;
+  expect(fulfilled).toBe(1);
+  expect(rejected).toBe(1);
+});
+
+test('pending accounts cannot read a waiting room', async () => {
+  const a1 = await actorOf('a1');
+  const a2 = await actorOf('a2');
+  const room = await games.create(a1);
+  await expect(games.state(a2, room.id)).rejects.toThrow(/pending|verified/);
 });
 
 test('pending accounts cannot create rooms', async () => {

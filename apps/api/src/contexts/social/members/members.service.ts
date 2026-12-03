@@ -17,8 +17,7 @@ export class MembersService {
          JOIN memberships m ON m.account_id = a.id
          LEFT JOIN departments d ON d.code = m.department_code
          LEFT JOIN member_cards c ON c.account_id = a.id
-        WHERE a.id = $1 AND m.status IN ('active', 'ended')
-          AND (m.status = 'ended' OR m.ends_at IS NULL OR m.ends_at > now())`,
+        WHERE a.id = $1 AND m.status IN ('active', 'ended')`,
       [id],
     );
     if (r.rowCount === 0) throw new NotFoundException('member not found');
@@ -52,7 +51,6 @@ export class MembersService {
          LEFT JOIN departments d ON d.code = m.department_code
          LEFT JOIN member_cards c ON c.account_id = a.id
         WHERE m.status IN ('active', 'ended')
-          AND (m.status = 'ended' OR m.ends_at IS NULL OR m.ends_at > now())
           AND ($1 = ''
                OR a.display_name ILIKE '%' || $1 || '%'
                OR a.username ILIKE '%' || $1 || '%'

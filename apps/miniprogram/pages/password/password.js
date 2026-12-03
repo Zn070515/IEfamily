@@ -40,7 +40,8 @@ Page({
         method: 'POST',
         data: { currentPassword: current, newPassword: next }
       })
-      .then(() => {
+      .then((res) => {
+        if (res && res.token) wx.setStorageSync('ieh_token', res.token);
         wx.showToast({ title: '密码已修改', icon: 'success' });
         setTimeout(() => wx.navigateBack(), 700);
       })

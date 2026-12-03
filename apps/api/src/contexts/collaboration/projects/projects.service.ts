@@ -177,12 +177,20 @@ export class ProjectsService {
     );
     if (target.rowCount === 0) throw new ConflictException('target is not an active member');
 
-    await pool.query(
+    const inserted = await pool.query(
       `INSERT INTO project_participants (project_id, account_id, role, added_by)
-       VALUES ($1, $2, 'member', $3)
-       ON CONFLICT (project_id, account_id) DO NOTHING`,
+       SELECT $1, $2, 'member', $3 FROM projects WHERE id = $1 AND status = 'active'
+       ON CONFLICT (project_id, account_id) DO NOTHING
+       RETURNING account_id`,
       [projectId, accountId, actor.id],
     );
+    if (inserted.rowCount === 0) {
+      const exists = await pool.query(
+        'SELECT 1 FROM project_participants WHERE project_id = $1 AND account_id = $2',
+        [projectId, accountId],
+      );
+      if (exists.rowCount === 0) throw new ConflictException('project is not active');
+    }
     await writeAudit(actor.id, 'PROJECT_PARTICIPANT_ADDED', 'project', projectId, { accountId });
     return this.detail(actor, projectId);
   }
@@ -217,7 +225,9 @@ export class ProjectsService {
 
     const r = await pool.query(
       `INSERT INTO tasks (project_id, title, assignee_id, due_date, depends_on, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+       SELECT $1, $2, $3, $4, $5, $6 FROM projects
+        WHERE id = $1 AND status = 'active'
+       RETURNING id`,
       [
         projectId,
         input.title,
@@ -227,6 +237,7 @@ export class ProjectsService {
         actor.id,
       ],
     );
+    if (r.rowCount === 0) throw new ConflictException('project is not active');
     await writeAudit(actor.id, 'TASK_CREATED', 'task', r.rows[0].id, { projectId });
     return { id: r.rows[0].id };
   }
@@ -270,7 +281,7 @@ export class ProjectsService {
       }
     }
 
-    await pool.query(
+    const updated = await pool.query(
       `UPDATE tasks SET
          title = COALESCE($3, title),
          status = COALESCE($4, status),
@@ -278,7 +289,9 @@ export class ProjectsService {
          due_date = CASE WHEN $7::boolean THEN $8 ELSE due_date END,
          depends_on = CASE WHEN $9::boolean THEN $10 ELSE depends_on END,
          updated_at = now()
-       WHERE id = $1 AND project_id = $2`,
+       WHERE id = $1 AND project_id = $2
+         AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $2 AND p.status = 'active')
+       RETURNING id`,
       [
         taskId,
         projectId,
@@ -292,6 +305,7 @@ export class ProjectsService {
         input.dependsOn || null,
       ],
     );
+    if (updated.rowCount === 0) throw new ConflictException('project is not active');
     await writeAudit(actor.id, 'TASK_UPDATED', 'task', taskId, { projectId });
     return this.detail(actor, projectId);
   }
