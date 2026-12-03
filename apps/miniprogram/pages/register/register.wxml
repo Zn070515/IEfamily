@@ -1,0 +1,39 @@
+<view class="page">
+  <view class="card" wx:if="{{!submitted}}">
+    <view class="title">申请加入</view>
+    <view class="muted">提交后由所申报部门的任一现任成员核验</view>
+
+    <view class="field" style="margin-top: 32rpx;">
+      <view class="label">用户名</view>
+      <input class="input" value="{{username}}" bindinput="onUsername" placeholder="登录用，至少 2 位" />
+    </view>
+
+    <view class="field">
+      <view class="label">姓名</view>
+      <input class="input" value="{{displayName}}" bindinput="onDisplayName" placeholder="显示名称" />
+    </view>
+
+    <view class="field">
+      <view class="label">申报部门</view>
+      <picker mode="selector" range="{{deptNames}}" value="{{deptIndex}}" bindchange="onDeptChange">
+        <view class="input">{{deptNames[deptIndex] || '加载中…'}}</view>
+      </picker>
+    </view>
+
+    <view class="field">
+      <view class="label">密码</view>
+      <input class="input" password value="{{password}}" bindinput="onPassword" placeholder="至少 6 位" />
+    </view>
+
+    <button class="btn" loading="{{loading}}" bindtap="submit">提交申请</button>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+  </view>
+
+  <view class="card" wx:if="{{submitted}}">
+    <view class="title">申请已提交</view>
+    <view class="muted" style="margin-top: 16rpx;">
+      请等待所申报部门的现任成员核验。核验前不能访问成员资源。
+    </view>
+    <button class="btn" bindtap="backToLogin">返回登录</button>
+  </view>
+</view>

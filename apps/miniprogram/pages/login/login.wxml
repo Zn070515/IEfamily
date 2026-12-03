@@ -1,0 +1,24 @@
+<view class="page">
+  <view class="card">
+    <view class="title">信息 e 家</view>
+    <view class="muted">预览环境 · 使用种子账号登录</view>
+
+    <view class="field" style="margin-top: 32rpx;">
+      <view class="label">用户名</view>
+      <input class="input" value="{{username}}" bindinput="onUsername" placeholder="例如 a1" />
+    </view>
+
+    <view class="field">
+      <view class="label">密码</view>
+      <input class="input" password value="{{password}}" bindinput="onPassword" placeholder="pass-a1" />
+    </view>
+
+    <button class="btn" loading="{{loading}}" bindtap="submit">登录</button>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <button class="btn btn-ghost" bindtap="goRegister">还没有账号？申请加入</button>
+  </view>
+
+  <view class="muted" style="text-align:center; margin-top: 24rpx;">
+    演示账号：a1 / a2 / a3 / b1 / p1 / alumni1 / observer1，密码 pass-用户名
+  </view>
+</view>

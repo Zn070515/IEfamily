@@ -1,0 +1,23 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="card muted">加载中…</view>
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <view class="card" wx:for="{{groups}}" wx:key="board">
+    <view class="title" style="font-size:30rpx;">{{item.board}}</view>
+    <view
+      class="item row"
+      wx:for="{{item.items}}"
+      wx:for-item="dept"
+      wx:key="code"
+      data-code="{{dept.code}}"
+      bindtap="open"
+    >
+      <view>{{dept.name}}</view>
+      <view class="muted">{{dept.kind === 'unit' ? '单元' : '部门'}} ›</view>
+    </view>
+  </view>
+
+  <view class="muted" style="padding: 0 8rpx;">
+    进入后可阅读该部门的普通工作；内部资料仅本部门现任成员可见。
+  </view>
+</view>

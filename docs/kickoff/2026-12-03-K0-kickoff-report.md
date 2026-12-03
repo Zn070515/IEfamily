@@ -217,7 +217,21 @@ docker run --rm --network host -v $PWD/scripts:/scripts -w /scripts \
 - 预览环境：`https://xinxu-artflow.com/healthz` 200；`a1` 登录返回 token；`GET /work/wenyi` 返回 `readOnly: false`；证书 Let's Encrypt 有效期 2026-12-03 → 2027-03-03。
 - 种子：14 个组织单元（13 部门 + 主席团）、8 个合成账号、6 条成员关系。
 - 预览密钥在服务器 `~/ieh-preview/infra/.env`（600，未入库）。
-- 未覆盖：小程序 UI、管理后台 UI、微信 `code2Session`、文化侧访问、两账号真机 E2E。
+- 未覆盖：管理后台 UI、微信 `code2Session`、文化侧访问、两账号真机 E2E。
+
+### E-07 VS-05a 小程序端（2026-12-03）
+
+工程：`apps/miniprogram`（原生小程序）。页面：登录、首页（身份/状态）、申请加入、成员核验、部门工作、部门列表。身份凭据由服务端会话派生，前端不传 viewerId。
+
+开发者工具自动化（`miniprogram-automator`，端口 9421，真实 HTTPS API）14/14 通过：
+
+- a1 登录 → 显示“现任”；待核验列表出现新注册账号；UI 点击核验后列表清空。
+- a1 本部门可写，可见普通与内部工作。
+- b1 跨部门进入文艺部 → `readOnly: true`，只看到普通工作。
+- 新账号核验后重新登录 → 显示“现任”，可写并可见内部工作。
+- 截图：`.automator/vs05a-result.png`；脚本：`.automator/vs05a-verify.js`。
+
+已上传体验版 `0.0.2`（19.9 KB），待真机两账号复验（与 SP-01 的第二设备验证合并）。
 
 ### 3.1 阻断项与最短解阻步骤
 

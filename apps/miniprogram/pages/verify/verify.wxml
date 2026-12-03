@@ -1,0 +1,32 @@
+<view class="page">
+  <view class="card">
+    <view class="title">待核验成员</view>
+    <view class="muted">{{deptName}}</view>
+  </view>
+
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <view class="card" wx:if="{{!error}}">
+    <view wx:if="{{loading}}" class="muted">加载中…</view>
+    <view wx:elif="{{pending.length === 0}}" class="muted">当前没有待核验成员</view>
+    <view wx:else>
+      <view class="item row" wx:for="{{pending}}" wx:key="id">
+        <view>
+          <view>{{item.displayName}}</view>
+          <view class="muted">{{item.username}}</view>
+        </view>
+        <button
+          class="btn"
+          style="margin:0; padding: 8rpx 24rpx; font-size: 24rpx;"
+          data-id="{{item.id}}"
+          data-name="{{item.displayName}}"
+          bindtap="confirm"
+        >核验</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="muted" style="padding: 0 8rpx;">
+    任意一名本部门现任成员确认即可，不需要第二人审批。
+  </view>
+</view>

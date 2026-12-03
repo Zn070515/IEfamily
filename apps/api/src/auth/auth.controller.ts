@@ -44,12 +44,22 @@ export class AuthController {
 
   @Get('me')
   async me(@Current() account: any) {
+    const m = await pool.query(
+      `SELECT department_code, status, ends_at
+         FROM memberships WHERE account_id = $1
+        ORDER BY created_at DESC LIMIT 1`,
+      [account.id],
+    );
+    const row = m.rows[0];
     return {
       id: account.id,
       username: account.username,
       displayName: account.displayName,
       kind: account.kind,
       departmentCode: account.departmentCode,
+      membership: row
+        ? { departmentCode: row.department_code, status: row.status, endsAt: row.ends_at }
+        : null,
     };
   }
 }

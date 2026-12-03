@@ -1,0 +1,15 @@
+{
+  "description": "信息 e 家 · VS-05a 预览",
+  "appid": "wx63cbd1b9e4a9d7ec",
+  "projectname": "ieh-vs05a",
+  "compileType": "miniprogram",
+  "libVersion": "3.18.0",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true
+  },
+  "condition": {}
+}

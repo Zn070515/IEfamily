@@ -8,9 +8,17 @@ import { AccountsService } from './accounts/accounts.service';
 import { WorkController } from './work/work.controller';
 import { WorkService } from './work/work.service';
 import { AdminController } from './admin/admin.controller';
+import { DepartmentsController } from './departments/departments.controller';
 
 @Module({
-  controllers: [AppController, AuthController, AccountsController, WorkController, AdminController],
+  controllers: [
+    AppController,
+    AuthController,
+    AccountsController,
+    WorkController,
+    AdminController,
+    DepartmentsController,
+  ],
   providers: [
     AccountsService,
     WorkService,
