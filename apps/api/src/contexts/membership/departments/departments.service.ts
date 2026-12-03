@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
 import { readContext } from '../access';
 import type { SessionAccount } from '../../../platform/session-account';
@@ -14,6 +14,9 @@ export class DepartmentsService {
   }
 
   async members(actor: SessionAccount, code: string) {
+    if (actor.kind === 'observer') {
+      throw new ForbiddenException('observers cannot browse the member directory');
+    }
     const { membership, active } = await readContext(actor);
     const sameDept = Boolean(active && membership?.department_code === code);
 

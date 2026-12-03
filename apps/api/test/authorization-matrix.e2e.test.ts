@@ -77,6 +77,7 @@ const cases: Case[] = [
   { name: '往届可参与文化连接', who: 'alumni', method: 'POST', path: '/connections', body: () => ({ toId: b1Id, topic: 'culture' }), status: 201 },
   { name: '观察者可读工作', who: 'observer', method: 'GET', path: '/work/dept-a', status: 200 },
   { name: '观察者不能搜成员', who: 'observer', method: 'GET', path: '/members', status: 403 },
+  { name: '观察者不能看部门成员名录', who: 'observer', method: 'GET', path: '/departments/dept-a/members', status: 403 },
 ];
 
 for (const c of cases) {

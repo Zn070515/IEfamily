@@ -54,7 +54,7 @@ async function dependencyCycle(taskId: string, dependsOnId: string): Promise<boo
 @Injectable()
 export class ProjectsService {
   async list(actor: SessionAccount) {
-    await readContext(actor);
+    const { active } = await readContext(actor);
     const r = await pool.query(
       `SELECT p.id, p.title, p.mode, p.status, p.created_at,
               (SELECT count(*)::int FROM project_participants pp WHERE pp.project_id = p.id) AS participant_count,
@@ -63,9 +63,12 @@ export class ProjectsService {
               EXISTS(SELECT 1 FROM project_participants pp WHERE pp.project_id = p.id AND pp.account_id = $1) AS is_participant
          FROM projects p
         WHERE p.mode = 'public'
-           OR EXISTS(SELECT 1 FROM project_participants pp WHERE pp.project_id = p.id AND pp.account_id = $1)
+           OR ($2::boolean AND EXISTS(
+                SELECT 1 FROM project_participants pp
+                 WHERE pp.project_id = p.id AND pp.account_id = $1
+              ))
         ORDER BY p.created_at DESC`,
-      [actor.id],
+      [actor.id, active],
     );
     return r.rows.map((x) => ({
       id: x.id,
@@ -81,12 +84,12 @@ export class ProjectsService {
   }
 
   async detail(actor: SessionAccount, projectId: string) {
-    await readContext(actor);
+    const { active } = await readContext(actor);
     const project = await projectById(projectId);
     if (!project) throw new NotFoundException('project not found');
 
     const role = await participantRole(projectId, actor.id);
-    if (project.mode === 'internal' && !role) {
+    if (project.mode === 'internal' && (!role || !active)) {
       throw new ForbiddenException('internal project');
     }
 
@@ -126,8 +129,8 @@ export class ProjectsService {
         assigneeId: x.assignee_id,
         assigneeName: x.assignee_name,
       })),
-      canWrite: Boolean(role) && project.status === 'active',
-      canManage: role === 'owner' && project.status === 'active',
+      canWrite: active && Boolean(role) && project.status === 'active',
+      canManage: active && role === 'owner' && project.status === 'active',
     };
   }
 

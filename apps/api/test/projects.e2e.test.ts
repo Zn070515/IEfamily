@@ -206,6 +206,47 @@ test('ended members lose project write access but keep read access', async () =>
   expect(complete.status).toBe(403);
 });
 
+test('ended participants lose internal project access', async () => {
+  const a1 = await login('a1');
+  const bId = await accountId('b1');
+  await pool.query(
+    `UPDATE memberships SET status = 'active', ended_at = NULL WHERE account_id = $1`,
+    [bId],
+  );
+  const b1 = await login('b1');
+
+  const created = await request(app)
+    .post('/projects')
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '内部离任测试', description: '', mode: 'internal' });
+  await request(app)
+    .post(`/projects/${created.body.id}/participants`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ accountId: bId });
+
+  expect(
+    (
+      await request(app)
+        .get(`/projects/${created.body.id}`)
+        .set('authorization', `Bearer ${b1}`)
+    ).status,
+  ).toBe(200);
+
+  await pool.query(
+    `UPDATE memberships SET status = 'ended', ended_at = now() WHERE account_id = $1`,
+    [bId],
+  );
+
+  const detail = await request(app)
+    .get(`/projects/${created.body.id}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(detail.status).toBe(403);
+
+  const list = await request(app).get('/projects').set('authorization', `Bearer ${b1}`);
+  expect(list.status).toBe(200);
+  expect(list.body.some((p: any) => p.id === created.body.id)).toBe(false);
+});
+
 test('pending accounts cannot list projects', async () => {
   const a2 = await login('a2');
   const res = await request(app).get('/projects').set('authorization', `Bearer ${a2}`);

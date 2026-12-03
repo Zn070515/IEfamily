@@ -30,15 +30,18 @@ export class ProjectsAccessService {
     return r.rows[0]?.role || null;
   }
 
-  /** Read access: verified members; internal projects only for participants. */
+  /**
+   * Read access: verified members; public projects are read-only for alumni,
+   * internal projects only for currently active participants (B-AUTH).
+   */
   async requireRead(actor: SessionAccount, projectId: string) {
-    await readContext(actor);
+    const { active } = await readContext(actor);
     const project = await this.projectOrThrow(projectId);
     const role = await this.isParticipant(actor.id, projectId);
-    if (project.mode === 'internal' && !role) {
+    if (project.mode === 'internal' && (!role || !active)) {
       throw new ForbiddenException('internal project');
     }
-    return { project, role };
+    return { project, role, active };
   }
 
   /** Write access: current membership + participation + active project. */

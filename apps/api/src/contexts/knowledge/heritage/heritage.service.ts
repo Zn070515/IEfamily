@@ -179,18 +179,18 @@ export class HeritageService {
   }
 
   async listVisibleHandovers(actor: SessionAccount) {
-    await readContext(actor);
+    const { active } = await readContext(actor);
     const r = await pool.query(
       `SELECT h.*, p.title AS project_title FROM handover_packages h
          JOIN projects p ON p.id = h.project_id
         WHERE p.mode = 'public'
-           OR EXISTS (
+           OR ($2::boolean AND EXISTS (
              SELECT 1 FROM project_participants pp
               WHERE pp.project_id = p.id AND pp.account_id = $1
-           )
+           ))
         ORDER BY h.created_at DESC
         LIMIT 50`,
-      [actor.id],
+      [actor.id, active],
     );
     const out = [];
     for (const row of r.rows) out.push(await this.handoverDetail(row));
