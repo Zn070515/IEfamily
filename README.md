@@ -18,7 +18,7 @@ spikes            技术验证
 ## 运行
 
 ```bash
-cd apps/api && npm install && npm run build && npm run check:boundaries
+cd apps/api && npm install && npm run build && npm run check:boundaries && npm run check:secrets
 DATABASE_URL=postgresql://ieh@127.0.0.1:5432/ieh_test npx vitest run
 
 cd apps/admin && npm install && npm run build

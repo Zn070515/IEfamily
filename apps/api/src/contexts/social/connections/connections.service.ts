@@ -175,6 +175,7 @@ export class ConnectionsService {
       status: row.status,
       proposedBy: row.proposed_by,
       proposerName: row.proposer_name,
+      mine: row.proposed_by === actor.id,
     }));
   }
 
@@ -200,10 +201,15 @@ export class ConnectionsService {
         throw new ConflictException('connection is not active');
       }
       const slot = await c.query(
-        'SELECT id FROM connection_slots WHERE id = $1 AND connection_id = $2',
+        'SELECT id, proposed_by FROM connection_slots WHERE id = $1 AND connection_id = $2',
         [slotId, connectionId],
       );
       if (slot.rowCount === 0) throw new NotFoundException('slot not found');
+      // Confirmation is the counterpart's consent; a proposer cannot accept
+      // their own offer on the other participant's behalf.
+      if (slot.rows[0].proposed_by === actor.id) {
+        throw new ForbiddenException('the proposer cannot confirm their own slot');
+      }
 
       await c.query('UPDATE connection_slots SET status = $2 WHERE id = $1', [slotId, 'confirmed']);
       await c.query(

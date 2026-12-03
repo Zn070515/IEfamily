@@ -13,7 +13,13 @@ export async function exchangeCode(code: string): Promise<string> {
     `&js_code=${encodeURIComponent(code)}` +
     '&grant_type=authorization_code';
 
-  const res = await fetch(url);
+  let res: Response;
+  try {
+    // A hung WeChat API must not pin an API worker forever.
+    res = await fetch(url, { signal: AbortSignal.timeout(config.wechatTimeoutMs) });
+  } catch {
+    throw new UnauthorizedException('wechat login timed out');
+  }
   const data: any = await res.json();
   if (!data || !data.openid) {
     throw new UnauthorizedException(`wechat login failed: ${data?.errmsg || 'no openid'}`);

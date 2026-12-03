@@ -1,6 +1,7 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import { verifySession } from '../../membership/auth/session.service';
 import { pool } from '../../../platform/db';
+import { allowWithin } from '../../../platform/rate-limit';
 import { ANSWER_MS, GamesService } from './games.service';
 
 type Conn = {
@@ -13,9 +14,12 @@ type Conn = {
 type Actor = { id: string; kind: 'member' | 'observer' | 'admin'; departmentCode: null };
 
 const BETWEEN_ROUNDS_MS = Number(process.env.GAME_BETWEEN_ROUNDS_MS || 3000);
+const WS_MAX_PAYLOAD = Number(process.env.WS_MAX_PAYLOAD_BYTES || 16 * 1024);
+const WS_MAX_MESSAGES = Number(process.env.WS_MESSAGES_PER_10S || 60);
+const WS_MAX_CONNECTIONS = Number(process.env.WS_MAX_CONNECTIONS || 5);
 
 export function attachGameServer(server: any, games: GamesService) {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD });
   attachGameGateway(wss, games);
   server.on('upgrade', (req: any, socket: any, head: Buffer) => {
     const url = new URL(req.url || '', 'http://localhost');
@@ -30,6 +34,8 @@ export function attachGameServer(server: any, games: GamesService) {
 
 export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
   const conns = new Map<WebSocket, Conn>();
+  /** accountId -> open sockets, so one account cannot exhaust the process. */
+  const accountConns = new Map<string, number>();
   /** roomId -> generation token + timer. Only the owning generation may fire. */
   const timers = new Map<string, { token: number; timeout: NodeJS.Timeout }>();
   let timerSeq = 0;
@@ -170,6 +176,17 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
       return;
     }
 
+    const openSockets = accountConns.get(actor.id) || 0;
+    if (openSockets >= WS_MAX_CONNECTIONS) {
+      ws.close(4429, 'too many connections');
+      return;
+    }
+    accountConns.set(actor.id, openSockets + 1);
+
+    ws.on('error', () => {
+      // Oversized frames and abrupt disconnects are handled by close events.
+    });
+
     const conn: Conn = { ws, accountId: actor.id, token, roomId: null };
     conns.set(ws, conn);
     send(ws, { type: 'hello', selfId: actor.id });
@@ -184,6 +201,12 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     }
 
     ws.on('message', async (raw) => {
+      if (!allowWithin(`ws:${conn.accountId}`, WS_MAX_MESSAGES, 10_000)) {
+        send(ws, { type: 'error', message: 'too many messages' });
+        ws.close(4429, 'rate limited');
+        return;
+      }
+
       let msg: any;
       try {
         msg = JSON.parse(raw.toString());
@@ -248,6 +271,9 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
 
     ws.on('close', () => {
       conns.delete(ws);
+      const remaining = (accountConns.get(actor.id) || 1) - 1;
+      if (remaining <= 0) accountConns.delete(actor.id);
+      else accountConns.set(actor.id, remaining);
     });
   });
 }

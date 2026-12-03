@@ -29,17 +29,21 @@ export class AuthService {
   private static readonly WINDOW_MS = 10 * 60 * 1000;
   private static readonly MAX_FAILURES = 10;
 
-  private checkThrottle(key: string) {
+  private checkThrottle(key: string, max: number = AuthService.MAX_FAILURES) {
     const now = Date.now();
     this.prune(now);
     const rec = this.failures.get(key);
-    if (
-      rec &&
-      now - rec.first < AuthService.WINDOW_MS &&
-      rec.count >= AuthService.MAX_FAILURES
-    ) {
+    if (rec && now - rec.first < AuthService.WINDOW_MS && rec.count >= max) {
       throw new HttpException('too many attempts', 429);
     }
+  }
+
+  /**
+   * Throttle by client IP + username. Keying only on the username would let
+   * anyone lock a known member out with ten bad passwords from anywhere.
+   */
+  private loginKeys(username: string, ip: string) {
+    return { account: `login:${ip}:${username}`, ip: `login-ip:${ip}` };
   }
 
   private recordFailure(key: string) {
@@ -63,12 +67,13 @@ export class AuthService {
     }
   }
 
-  async login(body: unknown) {
+  async login(body: unknown, ip = '') {
     const parsed = LoginBody.safeParse(body);
     if (!parsed.success) throw new UnauthorizedException('bad credentials');
 
-    const throttleKey = `login:${parsed.data.username}`;
-    this.checkThrottle(throttleKey);
+    const keys = this.loginKeys(parsed.data.username, ip);
+    this.checkThrottle(keys.account);
+    this.checkThrottle(keys.ip, 50);
 
     const r = await pool.query(
       `SELECT id, username, password_hash, kind, display_name, department_code, token_version
@@ -77,10 +82,11 @@ export class AuthService {
     );
     const row = r.rows[0];
     if (!row || !verifyPassword(parsed.data.password, row.password_hash)) {
-      this.recordFailure(throttleKey);
+      this.recordFailure(keys.account);
+      this.recordFailure(keys.ip);
       throw new UnauthorizedException('bad credentials');
     }
-    this.clearFailures(throttleKey);
+    this.clearFailures(keys.account);
 
     const token = await signSession({ sub: row.id, kind: row.kind, ver: row.token_version });
     return {
@@ -154,7 +160,7 @@ export class AuthService {
     return { ok: true, token };
   }
 
-  async wechatLogin(body: unknown) {
+  async wechatLogin(body: unknown, ip = '') {
     const parsed = WechatBody.parse(body);
     const openid = await exchangeCode(parsed.code);
 
@@ -171,8 +177,9 @@ export class AuthService {
         return { bound: false };
       }
 
-      const throttleKey = `wechat:${parsed.username}`;
+      const throttleKey = `wechat:${ip}:${parsed.username}`;
       this.checkThrottle(throttleKey);
+      this.checkThrottle(`wechat-ip:${ip}`, 50);
 
       const r = await pool.query(
         `SELECT id, password_hash FROM accounts WHERE username = $1`,
@@ -181,6 +188,7 @@ export class AuthService {
       const row = r.rows[0];
       if (!row || !verifyPassword(parsed.password, row.password_hash)) {
         this.recordFailure(throttleKey);
+        this.recordFailure(`wechat-ip:${ip}`);
         throw new UnauthorizedException('bad credentials');
       }
       this.clearFailures(throttleKey);

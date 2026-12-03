@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import { Current } from './current.decorator';
 import { Public } from './public.decorator';
 import { SessionAccount } from '../../../platform/session-account';
@@ -10,14 +10,14 @@ export class AuthController {
 
   @Public()
   @Post('auth/login')
-  login(@Body() body: unknown) {
-    return this.auth.login(body);
+  login(@Body() body: unknown, @Req() req: any) {
+    return this.auth.login(body, String(req.ip || ''));
   }
 
   @Public()
   @Post('auth/wechat')
-  wechatLogin(@Body() body: unknown) {
-    return this.auth.wechatLogin(body);
+  wechatLogin(@Body() body: unknown, @Req() req: any) {
+    return this.auth.wechatLogin(body, String(req.ip || ''));
   }
 
   @Post('auth/password')

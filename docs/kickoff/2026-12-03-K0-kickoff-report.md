@@ -572,6 +572,15 @@ migrations/  seed/
 - 备份 cron 已安装到 `ecs-user`：`15 4 * * * /home/ecs-user/ieh-preview/infra/backup.sh >> /home/ecs-user/ieh-backups/backup.log 2>&1`，`cron` 服务为 active；备份产物权限 0600。
 - 风险：首次 `freshclam` 需下载签名库；ClamAV 崩溃时上传按失败关闭，需重启容器恢复；2c4g 余量仍偏紧，后续应按真实并发复测。
 
+### E-32 免费 Skill 安全与逻辑评审（2026-12-03）
+
+- 使用 Agensi 免费 skill `security-code-review` 与 `adversarial-code-review`；先划信任边界，再按注入、越权、会话、上传、竞态、资源、错误映射逐类检查，修复均以可复现测试为准。
+- **High**：公开仓库仍含名册初始密码字面量（自动化脚本/种子默认值），违反 R08-04。已删除硬编码、种子改为必须提供 `SEED_INITIAL_PASSWORD`、新增 `check:secrets` 并接入 CI；**历史提交仍含该值，需轮换初始密码或重写历史**。
+- **Medium**：WebSocket 帧上限 100 MiB 且无消息/连接限额（内存与数据库耗尽）；提议者可自确认时间；游戏房间可无限创建；登录限流仅按用户名可被用于锁死账号。均已修复并加回归：1009/4429、403、429、异 IP 登录成功。
+- **Low**：微信接口无超时、生产环境可回落到开发密钥、非法 UUID 返回 500。已加超时、启动校验、DB 错误映射（400/409/500）。
+- 验证：29 个测试文件 113 个用例通过；边界 75 文件 / 18 迁移；`check:secrets` 通过；`npm audit --omit=dev` 两个应用 0 漏洞；开发者工具日程流程 7/7（含“自己的提议等待对方确认”）。API 已部署，体验版 `0.2.9`。
+- 未覆盖：进程内限流不跨实例；API 容器仍为 root；备份同机；历史密码未轮换。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

@@ -179,6 +179,28 @@ test('mid-game joins are rejected', async () => {
   host.close();
 });
 
+test('oversized websocket payloads are rejected before parsing', async () => {
+  const a2 = await login('a2');
+  const conn = connect(a2);
+  await conn.opened;
+  await conn.next('hello');
+
+  conn.ws.send(JSON.stringify({ type: 'state', pad: 'x'.repeat(32 * 1024) }));
+  const code = await Promise.race([conn.closed, sleep(2000).then(() => -1)]);
+  expect(code).toBe(1009);
+});
+
+test('message floods are closed with a rate-limit code', async () => {
+  const a2 = await login('a2');
+  const conn = connect(a2);
+  await conn.opened;
+  await conn.next('hello');
+
+  for (let i = 0; i < 100; i += 1) conn.send({ type: 'state' });
+  const code = await Promise.race([conn.closed, sleep(3000).then(() => -1)]);
+  expect(code).toBe(4429);
+});
+
 test('an open connection is revoked after a password change', async () => {
   const b1 = await login('b1');
   const conn = connect(b1);

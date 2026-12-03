@@ -3,7 +3,7 @@ const WebSocket = require('ws');
 const BASE = process.env.BASE || 'https://xinxu-artflow.com';
 const A = process.env.E2E_A;
 const B = process.env.E2E_B;
-const PW = process.env.E2E_PASSWORD || 'xxtx123456';
+const PW = process.env.E2E_PASSWORD;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -56,7 +56,7 @@ function connect(token, code) {
 }
 
 (async () => {
-  if (!A || !B) throw new Error('set E2E_A and E2E_B');
+  if (!A || !B || !PW) throw new Error('set E2E_A, E2E_B and E2E_PASSWORD');
 
   const loginA = await api('/auth/login', {
     method: 'POST',

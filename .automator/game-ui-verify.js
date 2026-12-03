@@ -2,7 +2,7 @@ const automator = require('miniprogram-automator');
 const path = require('path');
 
 const A = process.env.E2E_A;
-const PW = process.env.E2E_PASSWORD || 'xxtx123456';
+const PW = process.env.E2E_PASSWORD;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 
@@ -68,7 +68,7 @@ async function loginUi(mp, username) {
 (async () => {
   let mp;
   try {
-    if (!A) throw new Error('set E2E_A');
+    if (!A || !PW) throw new Error('set E2E_A and E2E_PASSWORD');
     mp = await automator.connect({ wsEndpoint: 'ws://127.0.0.1:9421' });
     mp.on('console', (m) => console.log('PAGE', m.type, (m.args || []).join(' ')));
     console.log('CONNECTED');

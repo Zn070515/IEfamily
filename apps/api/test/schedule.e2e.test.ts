@@ -81,6 +81,26 @@ test('participants can propose and confirm one slot; others are declined', async
   expect(denied.status).toBe(403);
 });
 
+test('the proposer cannot confirm their own slot', async () => {
+  const { id, a1 } = await acceptedConnection();
+  const starts = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+  const slot = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ startsAt: starts, minutes: 30 });
+  expect(slot.status).toBe(201);
+
+  const selfConfirm = await request(app)
+    .post(`/connections/${id}/slots/${slot.body.id}/confirm`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(selfConfirm.status).toBe(403);
+
+  const list = await request(app)
+    .get(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`);
+  expect(list.body.find((s: any) => s.id === slot.body.id).mine).toBe(true);
+});
+
 test('my schedule aggregates confirmed connections and assigned tasks', async () => {
   const a1 = await login('a1');
 

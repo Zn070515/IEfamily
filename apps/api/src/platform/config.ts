@@ -7,6 +7,7 @@ export const config = {
   adminPassword: process.env.ADMIN_PASSWORD || 'admin-dev-password',
   wechatAppId: process.env.WECHAT_APPID || 'wx63cbd1b9e4a9d7ec',
   wechatAppSecret: process.env.WECHAT_APP_SECRET || '',
+  wechatTimeoutMs: Number(process.env.WECHAT_TIMEOUT_MS || 5000),
   uploadDir: process.env.UPLOAD_DIR || `${process.cwd()}/data/uploads`,
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024),
   projectUploadQuotaBytes: Number(
@@ -22,3 +23,27 @@ export const config = {
   clamavPort: Number(process.env.CLAMAV_PORT || 3310),
   clamavRequired: process.env.CLAMAV_REQUIRED !== '0',
 };
+
+/**
+ * Production must never boot with the development fallbacks. Compose already
+ * requires these values, but a bare `node dist/main.js` would otherwise sign
+ * sessions with a public constant.
+ */
+export function productionConfigIssues(env: NodeJS.ProcessEnv): string[] {
+  if (env.NODE_ENV !== 'production') return [];
+  const issues: string[] = [];
+  const secret = env.SESSION_SECRET || '';
+  if (!secret || secret === 'dev-only-session-secret-change-me' || secret.length < 32) {
+    issues.push('SESSION_SECRET');
+  }
+  const admin = env.ADMIN_PASSWORD || '';
+  if (!admin || admin === 'admin-dev-password') issues.push('ADMIN_PASSWORD');
+  return issues;
+}
+
+export function assertProductionConfig(env: NodeJS.ProcessEnv = process.env) {
+  const issues = productionConfigIssues(env);
+  if (issues.length > 0) {
+    throw new Error(`refusing to start with insecure production config: ${issues.join(', ')}`);
+  }
+}

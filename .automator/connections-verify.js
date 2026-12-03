@@ -3,7 +3,7 @@ const path = require('path');
 
 const A = process.env.E2E_A;
 const B = process.env.E2E_B;
-const PW = process.env.E2E_PASSWORD || 'xxtx123456';
+const PW = process.env.E2E_PASSWORD;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 
@@ -85,7 +85,7 @@ async function loginUi(mp, username) {
 (async () => {
   let mp;
   try {
-    if (!A || !B) throw new Error('set E2E_A and E2E_B environment variables');
+    if (!A || !B || !PW) throw new Error('set E2E_A, E2E_B and E2E_PASSWORD');
     mp = await automator.connect({ wsEndpoint: 'ws://127.0.0.1:9421' });
     console.log('CONNECTED');
     await sleep(1500);

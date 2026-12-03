@@ -3,7 +3,7 @@ const automator = require('miniprogram-automator');
 const BASE = 'https://xinxu-artflow.com';
 const A = process.env.E2E_A;
 const B = process.env.E2E_B;
-const PW = process.env.E2E_PASSWORD || 'xxtx123456';
+const PW = process.env.E2E_PASSWORD;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 
@@ -88,7 +88,7 @@ async function loginUi(mp, username) {
   let mp;
   const topic = `日程演示${String(Date.now()).slice(-4)}`;
   try {
-    if (!A || !B) throw new Error('set E2E_A and E2E_B');
+    if (!A || !B || !PW) throw new Error('set E2E_A, E2E_B and E2E_PASSWORD');
 
     const loginA = await api('/auth/login', { method: 'POST', data: { username: A, password: PW } });
     const loginB = await api('/auth/login', { method: 'POST', data: { username: B, password: PW } });
@@ -124,12 +124,16 @@ async function loginUi(mp, username) {
     check('进入约时间页', page.path.includes('slots'), page.path);
 
     await tapButton(page, '提议这个时间');
-    let data = await waitFor(page, (d) => d.slots && d.slots.length >= 1);
+    const data = await waitFor(page, (d) => d.slots && d.slots.length >= 1);
     check('时间已提议', data.slots[0].status === 'proposed', data.slots[0].status);
+    check('自己的提议等待对方确认', data.slots[0].mine === true);
 
-    await tapButton(page, '确认');
-    data = await waitFor(page, (d) => d.slots && d.slots.some((s) => s.status === 'confirmed'));
-    check('时间已确认', true);
+    const confirmed = await api(`/connections/${invite.body.id}/slots/${data.slots[0].id}/confirm`, {
+      method: 'POST',
+      token: loginB.body.token,
+      data: {},
+    });
+    check('由对方确认时间', confirmed.status === 201);
 
     await mp.navigateTo('/pages/schedule/schedule');
     await sleep(1600);

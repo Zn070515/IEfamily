@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AuthGuard } from './contexts/membership/auth/auth.guard';
 import { ZodExceptionFilter } from './platform/zod.filter';
+import { DbExceptionFilter } from './platform/db-error.filter';
 import { MembershipContextModule } from './contexts/membership/membership.module';
 import { SocialContextModule } from './contexts/social/social.module';
 import { CollaborationContextModule } from './contexts/collaboration/collaboration.module';
@@ -29,6 +30,7 @@ import { DiscoveryContextModule } from './contexts/discovery/discovery.module';
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ZodExceptionFilter },
+    { provide: APP_FILTER, useClass: DbExceptionFilter },
   ],
 })
 export class AppModule {}

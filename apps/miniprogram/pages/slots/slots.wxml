@@ -43,15 +43,18 @@
           {{item.statusText}}
         </view>
         <button
-          wx:if="{{item.status === 'proposed'}}"
+          wx:if="{{item.status === 'proposed' && !item.mine}}"
           class="btn"
           style="margin:0 0 0 12rpx; padding: 6rpx 20rpx; font-size: 22rpx;"
           data-id="{{item.id}}"
           bindtap="confirm"
         >确认</button>
+        <view wx:elif="{{item.status === 'proposed' && item.mine}}" class="muted" style="margin-left: 12rpx;">
+          等待对方确认
+        </view>
       </view>
     </view>
   </view>
 
-  <view class="muted" style="padding: 0 8rpx;">确认一个时间后，其他提议自动标记为已拒绝。</view>
+  <view class="muted" style="padding: 0 8rpx;">由对方确认时间提议；确认一个后，其他提议自动标记为已拒绝。</view>
 </view>

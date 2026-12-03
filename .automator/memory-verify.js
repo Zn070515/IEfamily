@@ -3,7 +3,7 @@ const automator = require('miniprogram-automator');
 const BASE = 'https://xinxu-artflow.com';
 const A = process.env.E2E_A;
 const B = process.env.E2E_B;
-const PW = process.env.E2E_PASSWORD || 'xxtx123456';
+const PW = process.env.E2E_PASSWORD;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 
@@ -91,7 +91,7 @@ async function loginUi(mp, username) {
   let mp;
   const topic = `记忆演示${String(Date.now()).slice(-4)}`;
   try {
-    if (!A || !B) throw new Error('set E2E_A and E2E_B');
+    if (!A || !B || !PW) throw new Error('set E2E_A, E2E_B and E2E_PASSWORD');
 
     const loginA = await api('/auth/login', { method: 'POST', data: { username: A, password: PW } });
     const loginB = await api('/auth/login', { method: 'POST', data: { username: B, password: PW } });

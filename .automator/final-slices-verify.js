@@ -1,7 +1,7 @@
 const automator = require('miniprogram-automator');
 
 const A = process.env.E2E_A;
-const PW = process.env.E2E_PASSWORD || 'xxtx123456';
+const PW = process.env.E2E_PASSWORD;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 
@@ -37,7 +37,7 @@ async function waitFor(page, predicate, timeoutMs = 12000) {
   let mp;
   const stamp = String(Date.now()).slice(-5);
   try {
-    if (!A) throw new Error('set E2E_A');
+    if (!A || !PW) throw new Error('set E2E_A and E2E_PASSWORD');
     mp = await automator.connect({ wsEndpoint: 'ws://127.0.0.1:9421' });
     await sleep(1800);
 

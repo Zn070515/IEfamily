@@ -51,6 +51,7 @@ for (const file of files) {
       const target = relative(root, resolve(file, '..', m[1])).split(sep).join('/');
       if (target === 'app.controller') continue;
       if (target === 'platform/zod.filter') continue;
+      if (target === 'platform/db-error.filter') continue;
       if (target === 'contexts/membership/auth/auth.guard') continue;
       if (!/^contexts\/[^/]+\/[^/]+\.module$/.test(target)) {
         errors.push(`${rel}: AppModule may only import context modules (${target})`);

@@ -95,7 +95,10 @@ async function main() {
       await pool.query("DELETE FROM accounts WHERE kind <> 'admin'");
     }
 
-    const initialPassword = process.env.SEED_INITIAL_PASSWORD || 'xxtx123456';
+    const initialPassword = process.env.SEED_INITIAL_PASSWORD;
+    if (!initialPassword) {
+      throw new Error('SEED_INITIAL_PASSWORD is required when seeding a real roster');
+    }
     let newMemberships = 0;
     for (const entry of roster) {
       const acc = await pool.query(
