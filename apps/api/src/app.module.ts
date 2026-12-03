@@ -1,46 +1,38 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ZodExceptionFilter } from './zod.filter';
 import { AppController } from './app.controller';
-import { AuthController } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
-import { AccountsController } from './accounts/accounts.controller';
-import { AccountsService } from './accounts/accounts.service';
-import { WorkController } from './work/work.controller';
-import { WorkService } from './work/work.service';
-import { AdminController } from './admin/admin.controller';
-import { DepartmentsController } from './departments/departments.controller';
-import { WorkspaceController } from './workspace/workspace.controller';
-import { WorkspaceService } from './workspace/workspace.service';
-import { ProjectsController } from './projects/projects.controller';
-import { ProjectsService } from './projects/projects.service';
-import { MembersController } from './members/members.controller';
-import { ConnectionsController } from './connections/connections.controller';
-import { ConnectionsService } from './connections/connections.service';
-import { GamesController } from './games/games.controller';
-import { GamesService } from './games/games.service';
+import { ZodExceptionFilter } from './zod.filter';
+import { AuthModule } from './auth/auth.module';
+import { AccountsModule } from './accounts/accounts.module';
+import { WorkModule } from './work/work.module';
+import { WorkspaceModule } from './workspace/workspace.module';
+import { ProjectsModule } from './projects/projects.module';
+import { ConnectionsModule } from './connections/connections.module';
+import { GamesModule } from './games/games.module';
+import { DepartmentsModule } from './departments/departments.module';
+import { MembersModule } from './members/members.module';
+import { AdminModule } from './admin/admin.module';
 
+/**
+ * Application host. Each feature module owns its controllers, services and data;
+ * cross-module calls must go through an exported service or an explicit contract.
+ */
 @Module({
-  controllers: [
-    AppController,
-    AuthController,
-    AccountsController,
-    WorkController,
-    AdminController,
-    DepartmentsController,
-    WorkspaceController,
-    ProjectsController,
-    MembersController,
-    ConnectionsController,
-    GamesController,
+  imports: [
+    AuthModule,
+    AccountsModule,
+    WorkModule,
+    WorkspaceModule,
+    ProjectsModule,
+    ConnectionsModule,
+    GamesModule,
+    DepartmentsModule,
+    MembersModule,
+    AdminModule,
   ],
+  controllers: [AppController],
   providers: [
-    AccountsService,
-    WorkService,
-    WorkspaceService,
-    ProjectsService,
-    ConnectionsService,
-    GamesService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ZodExceptionFilter },
   ],

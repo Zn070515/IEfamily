@@ -105,6 +105,24 @@ export class AuthController {
         );
       } catch (e: any) {
         if (e?.code !== '23505') throw e;
+
+        // A concurrent request may have won either unique constraint. Never issue a
+        // session for a binding this request did not verify.
+        const byOpenid = await pool.query(
+          'SELECT account_id FROM account_openids WHERE openid = $1',
+          [openid],
+        );
+        const byAccount = await pool.query(
+          'SELECT openid FROM account_openids WHERE account_id = $1',
+          [row.id],
+        );
+        const openidTaken =
+          (byOpenid.rowCount ?? 0) > 0 && byOpenid.rows[0].account_id !== row.id;
+        const accountTaken =
+          (byAccount.rowCount ?? 0) > 0 && byAccount.rows[0].openid !== openid;
+        if (openidTaken || accountTaken) {
+          throw new ConflictException('binding conflict, please sign in again');
+        }
       }
       accountId = row.id;
       await writeAudit(accountId, 'WECHAT_BOUND', 'account', accountId);

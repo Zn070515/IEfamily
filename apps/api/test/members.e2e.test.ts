@@ -1,0 +1,54 @@
+import { test, expect, beforeAll } from 'vitest';
+import request from 'supertest';
+import { createApp } from './setup';
+import { resetAndSeed } from './helpers';
+import { pool } from '../src/db';
+import { hashPassword } from '../src/auth/password';
+
+let app: any;
+
+beforeAll(async () => {
+  app = await createApp();
+  await resetAndSeed(app);
+});
+
+test('alumni members remain discoverable for mentoring', async () => {
+  const alumni = await pool.query(
+    `INSERT INTO accounts (display_name, username, password_hash, kind, department_code, title)
+     VALUES ('往届摄影前辈', 'alumni9', $1, 'member', 'dept-a', '往届成员')
+     RETURNING id`,
+    [hashPassword('pass-alumni9')],
+  );
+  const id = alumni.rows[0].id;
+  await pool.query(
+    `INSERT INTO memberships (account_id, department_code, status, starts_at, ended_at)
+     VALUES ($1, 'dept-a', 'ended', now() - interval '2 years', now())`,
+    [id],
+  );
+  await pool.query(
+    `INSERT INTO member_cards (account_id, headline, skills, bio)
+     VALUES ($1, '毕业前拍过很多活动', ARRAY['摄影'], '可以远程交流')`,
+    [id],
+  );
+
+  const a1 = await request(app)
+    .post('/auth/login')
+    .send({ username: 'a1', password: 'pass-a1' });
+  const token = a1.body.token;
+
+  const search = await request(app)
+    .get('/members?q=%E6%91%84%E5%BD%B1')
+    .set('authorization', `Bearer ${token}`);
+  expect(search.status).toBe(200);
+  const found = search.body.find((m: any) => m.id === id);
+  expect(found).toBeTruthy();
+  expect(found.current).toBe(false);
+  expect(found.title).toBe('往届成员');
+
+  const detail = await request(app)
+    .get(`/members/${id}`)
+    .set('authorization', `Bearer ${token}`);
+  expect(detail.status).toBe(200);
+  expect(detail.body.headline).toContain('拍过很多活动');
+  expect(detail.body.current).toBe(false);
+});

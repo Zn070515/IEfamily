@@ -19,7 +19,9 @@
       <view class="title" style="font-size: 30rpx;">{{item.displayName}}</view>
       <view wx:if="{{item.title}}" class="badge badge-readonly">{{item.title}}</view>
     </view>
-    <view class="muted">{{item.departmentName}}</view>
+    <view class="muted">
+      {{item.departmentName}}<text wx:if="{{!item.current}}"> · 往届</text>
+    </view>
     <view wx:if="{{item.headline}}" style="margin-top: 8rpx;">{{item.headline}}</view>
     <view wx:if="{{item.skills.length}}" style="margin-top: 8rpx;">
       <text class="badge badge-active" wx:for="{{item.skills}}" wx:for-item="skill" wx:key="*this" style="margin: 0 8rpx 8rpx 0;">{{skill}}</text>

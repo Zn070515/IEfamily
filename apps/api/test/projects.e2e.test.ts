@@ -164,6 +164,48 @@ test('complete and retrospective, then writes are closed', async () => {
   expect(lateTask.status).toBe(409);
 });
 
+test('ended members lose project write access but keep read access', async () => {
+  const a1 = await login('a1');
+  const b1 = await login('b1');
+  const bId = await accountId('b1');
+
+  const created = await request(app)
+    .post('/projects')
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '离任回收测试', description: '', mode: 'public' });
+  await request(app)
+    .post(`/projects/${created.body.id}/participants`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ accountId: bId });
+
+  const before = await request(app)
+    .post(`/projects/${created.body.id}/tasks`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({ title: '离任前任务' });
+  expect(before.status).toBe(201);
+
+  await pool.query(
+    `UPDATE memberships SET status = 'ended', ended_at = now() WHERE account_id = $1`,
+    [bId],
+  );
+
+  const after = await request(app)
+    .post(`/projects/${created.body.id}/tasks`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({ title: '离任后任务' });
+  expect(after.status).toBe(403);
+
+  const read = await request(app)
+    .get(`/projects/${created.body.id}`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(read.status).toBe(200);
+
+  const complete = await request(app)
+    .post(`/projects/${created.body.id}/complete`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(complete.status).toBe(403);
+});
+
 test('pending accounts cannot list projects', async () => {
   const a2 = await login('a2');
   const res = await request(app).get('/projects').set('authorization', `Bearer ${a2}`);

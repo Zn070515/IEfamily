@@ -1,7 +1,7 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import { verifySession } from '../auth/session.service';
 import { pool } from '../db';
-import { GamesService } from './games.service';
+import { ANSWER_MS, GamesService } from './games.service';
 
 type Conn = {
   ws: WebSocket;
@@ -11,7 +11,6 @@ type Conn = {
 
 type Actor = { id: string; kind: 'member' | 'observer' | 'admin'; departmentCode: null };
 
-const ANSWER_MS = 20000;
 const BETWEEN_ROUNDS_MS = 3000;
 
 export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
@@ -37,14 +36,14 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     }
   }
 
-  function armAnswerTimer(roomId: string) {
+  function armAnswerTimer(roomId: string, delayMs: number = ANSWER_MS) {
     clearTimer(roomId);
     timers.set(
       roomId,
       setTimeout(() => {
         timers.delete(roomId);
-        reveal(roomId).catch(() => {});
-      }, ANSWER_MS),
+        reveal(roomId).catch((e) => console.error('game reveal failed', e));
+      }, Math.max(0, delayMs)),
     );
   }
 
@@ -54,7 +53,7 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
       roomId,
       setTimeout(() => {
         timers.delete(roomId);
-        advance(roomId).catch(() => {});
+        advance(roomId).catch((e) => console.error('game advance failed', e));
       }, BETWEEN_ROUNDS_MS),
     );
   }
@@ -77,15 +76,25 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     if (!question) return;
     const state = await games.publicState(roomId);
     broadcast(roomId, { type: 'round', state });
-    armAnswerTimer(roomId);
+    await ensureFlow(roomId);
   }
 
   async function ensureFlow(roomId: string) {
     const room = await games.room(roomId);
     if (room.status !== 'playing') return;
-    if (timers.has(roomId)) return;
-    if (room.phase === 'answering') armAnswerTimer(roomId);
-    else if (room.phase === 'revealed') armAdvance(roomId);
+    if (room.phase === 'answering') {
+      const deadline = room.answer_deadline
+        ? new Date(room.answer_deadline).getTime()
+        : Date.now() + ANSWER_MS;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        await reveal(roomId);
+        return;
+      }
+      if (!timers.has(roomId)) armAnswerTimer(roomId, remaining);
+    } else if (room.phase === 'revealed' && !timers.has(roomId)) {
+      armAdvance(roomId);
+    }
   }
 
   async function actorFor(payload: { sub: string }): Promise<Actor | null> {
@@ -152,7 +161,7 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
           await games.start(actor, conn.roomId);
           const state = await games.publicState(conn.roomId);
           broadcast(conn.roomId, { type: 'round', state });
-          armAnswerTimer(conn.roomId);
+          await ensureFlow(conn.roomId);
           return;
         }
 

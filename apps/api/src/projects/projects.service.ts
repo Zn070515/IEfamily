@@ -33,6 +33,12 @@ async function requireActiveActor(actor: SessionAccount) {
   if (!isActive(membership)) throw new ForbiddenException('not an active member');
 }
 
+/** Work-side writes require a current membership, not just project participation. */
+async function requireActiveParticipant(actor: SessionAccount, projectId: string) {
+  await requireActiveActor(actor);
+  return requireParticipant(actor, projectId);
+}
+
 async function dependencyCycle(taskId: string, dependsOnId: string): Promise<boolean> {
   let current: string | null = dependsOnId;
   const seen = new Set<string>();
@@ -159,7 +165,7 @@ export class ProjectsService {
     if (!project) throw new NotFoundException('project not found');
     if (project.status !== 'active') throw new ConflictException('project is not active');
 
-    const role = await requireParticipant(actor, projectId);
+    const role = await requireActiveParticipant(actor, projectId);
     if (role !== 'owner') throw new ForbiddenException('only the owner can add participants');
 
     const target = await pool.query(
@@ -192,7 +198,7 @@ export class ProjectsService {
     const project = await projectById(projectId);
     if (!project) throw new NotFoundException('project not found');
     if (project.status !== 'active') throw new ConflictException('project is not active');
-    await requireParticipant(actor, projectId);
+    await requireActiveParticipant(actor, projectId);
 
     if (input.assigneeId) {
       const role = await participantRole(projectId, input.assigneeId);
@@ -238,7 +244,7 @@ export class ProjectsService {
     const project = await projectById(projectId);
     if (!project) throw new NotFoundException('project not found');
     if (project.status !== 'active') throw new ConflictException('project is not active');
-    await requireParticipant(actor, projectId);
+    await requireActiveParticipant(actor, projectId);
 
     const existing = await pool.query(
       'SELECT id, project_id FROM tasks WHERE id = $1 AND project_id = $2',
@@ -292,7 +298,7 @@ export class ProjectsService {
     const project = await projectById(projectId);
     if (!project) throw new NotFoundException('project not found');
     if (project.status !== 'active') throw new ConflictException('project is not active');
-    await requireParticipant(actor, projectId);
+    await requireActiveParticipant(actor, projectId);
 
     const r = await pool.query(
       `UPDATE projects SET status = 'completed', completed_at = now()
@@ -307,7 +313,7 @@ export class ProjectsService {
   async setRetrospective(actor: SessionAccount, projectId: string, text: string) {
     const project = await projectById(projectId);
     if (!project) throw new NotFoundException('project not found');
-    await requireParticipant(actor, projectId);
+    await requireActiveParticipant(actor, projectId);
 
     await pool.query('UPDATE projects SET retrospective = $2 WHERE id = $1', [projectId, text]);
     await writeAudit(actor.id, 'PROJECT_RETROSPECTIVE_SET', 'project', projectId);

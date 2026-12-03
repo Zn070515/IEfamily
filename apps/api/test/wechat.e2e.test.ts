@@ -46,6 +46,26 @@ test('bound wechat user signs in without a password', async () => {
   expect(again.body.token).toBeTruthy();
 });
 
+test('concurrent bindings for one account settle once', async () => {
+  const [x, y] = await Promise.all([
+    request(app)
+      .post('/auth/wechat')
+      .send({ code: 'cb1', username: 'b1', password: 'pass-b1' }),
+    request(app)
+      .post('/auth/wechat')
+      .send({ code: 'cb2', username: 'b1', password: 'pass-b1' }),
+  ]);
+  const statuses = [x.status, y.status].sort();
+  expect(statuses).toEqual([201, 409]);
+
+  const winner = x.status === 201 ? x : y;
+  const me = await request(app)
+    .get('/me')
+    .set('authorization', `Bearer ${winner.body.token}`);
+  expect(me.status).toBe(200);
+  expect(me.body.username).toBe('b1');
+});
+
 test('an account cannot be bound to a second wechat identity', async () => {
   const conflict = await request(app)
     .post('/auth/wechat')

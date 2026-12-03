@@ -11,6 +11,7 @@ import { latestMembership, readContext, type MembershipRow } from '../access';
 import { QUESTIONS } from './questions';
 
 export const QUESTION_COUNT = 5;
+export const ANSWER_MS = 20000;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 type QuestionForClient = { round: number; text: string; options: string[] };
@@ -105,6 +106,7 @@ export class GamesService {
       questionCount: room.question_indexes.length || QUESTION_COUNT,
       question: questionFor(room),
       lastResult: room.phase === 'answering' ? null : room.last_result || null,
+      answerDeadline: room.answer_deadline || null,
       players: players.rows.map((p) => ({
         id: p.account_id,
         displayName: p.display_name,
@@ -130,7 +132,8 @@ export class GamesService {
     await pool.query(
       `UPDATE game_rooms
           SET status = 'playing', phase = 'answering', round = 1,
-              question_indexes = $2, last_result = NULL
+              question_indexes = $2, last_result = NULL,
+              answer_deadline = now() + interval '20 seconds'
         WHERE id = $1`,
       [roomId, picked],
     );
@@ -175,91 +178,112 @@ export class GamesService {
   }
 
   async reveal(actor: SessionAccount | null, roomId: string) {
-    // Atomically claim the round so concurrent "all answered" requests settle once.
-    const claimed = await pool.query(
-      `UPDATE game_rooms SET phase = 'revealed'
-        WHERE id = $1 AND phase = 'answering' AND status = 'playing'
-        RETURNING *`,
-      [roomId],
-    );
-    if (claimed.rowCount === 0) {
-      const current = await this.room(roomId);
-      return {
-        result: current.last_result,
-        finished: current.status === 'finished',
-        skipped: true,
-      };
-    }
-    const room = claimed.rows[0];
+    // Claim, score and persist in one transaction: a crash mid-way rolls back the
+    // claim, so a retry can still settle the round exactly once.
+    return withTx(async (c) => {
+      const claimed = await c.query(
+        `UPDATE game_rooms SET phase = 'revealed'
+          WHERE id = $1 AND phase = 'answering' AND status = 'playing'
+          RETURNING *`,
+        [roomId],
+      );
+      if (!claimed.rowCount) {
+        const current = await c.query(
+          'SELECT status, last_result FROM game_rooms WHERE id = $1',
+          [roomId],
+        );
+        const row = current.rows[0];
+        return {
+          result: row?.last_result ?? null,
+          finished: row?.status === 'finished',
+          skipped: true,
+        };
+      }
+      const room = claimed.rows[0];
 
-    const answers = await pool.query(
-      `SELECT account_id, choice FROM game_answers WHERE room_id = $1 AND round = $2`,
-      [roomId, room.round],
-    );
-    const counts = [0, 0, 0, 0];
-    const choices: Record<string, number> = {};
-    for (const row of answers.rows) {
-      counts[row.choice] += 1;
-      choices[row.account_id] = row.choice;
-    }
-    const max = Math.max(...counts);
-    const majority = max > 0 ? counts.map((c, i) => (c === max ? i : -1)).filter((i) => i >= 0) : [];
+      const answers = await c.query(
+        `SELECT account_id, choice FROM game_answers WHERE room_id = $1 AND round = $2`,
+        [roomId, room.round],
+      );
+      const counts = [0, 0, 0, 0];
+      const choices: Record<string, number> = {};
+      for (const row of answers.rows) {
+        counts[row.choice] += 1;
+        choices[row.account_id] = row.choice;
+      }
+      const max = Math.max(...counts);
+      const majority =
+        max > 0 ? counts.map((value, i) => (value === max ? i : -1)).filter((i) => i >= 0) : [];
 
-    const players = await pool.query(
-      'SELECT account_id FROM game_players WHERE room_id = $1',
-      [roomId],
-    );
-    for (const p of players.rows) {
-      const choice = choices[p.account_id];
-      if (choice !== undefined && majority.includes(choice)) {
-        await pool.query(
-          'UPDATE game_players SET score = score + 1 WHERE room_id = $1 AND account_id = $2',
-          [roomId, p.account_id],
+      const players = await c.query(
+        'SELECT account_id FROM game_players WHERE room_id = $1',
+        [roomId],
+      );
+      const scoredIds = players.rows
+        .filter((p: any) => {
+          const choice = choices[p.account_id];
+          return choice !== undefined && majority.includes(choice);
+        })
+        .map((p: any) => p.account_id);
+
+      if (scoredIds.length > 0) {
+        await c.query(
+          `UPDATE game_players SET score = score + 1
+            WHERE room_id = $1 AND account_id = ANY($2::uuid[])`,
+          [roomId, scoredIds],
         );
       }
-    }
 
-    const result = {
-      round: room.round,
-      counts,
-      majority,
-      choices,
-      questionCount: room.question_indexes.length,
-    };
-    const finished = room.round >= room.question_indexes.length;
+      const result = {
+        round: room.round,
+        counts,
+        majority,
+        choices,
+        questionCount: room.question_indexes.length,
+      };
+      const finished = room.round >= room.question_indexes.length;
 
-    await pool.query(
-      `UPDATE game_rooms
-          SET last_result = $2,
-              phase = $3,
-              status = $4,
-              finished_at = CASE WHEN $4 = 'finished' THEN now() ELSE finished_at END
-        WHERE id = $1`,
-      [roomId, JSON.stringify(result), finished ? 'finished' : 'revealed', finished ? 'finished' : 'playing'],
-    );
+      await c.query(
+        `UPDATE game_rooms
+            SET last_result = $2,
+                phase = $3,
+                status = $4,
+                answer_deadline = NULL,
+                finished_at = CASE WHEN $4 = 'finished' THEN now() ELSE finished_at END
+          WHERE id = $1`,
+        [
+          roomId,
+          JSON.stringify(result),
+          finished ? 'finished' : 'revealed',
+          finished ? 'finished' : 'playing',
+        ],
+      );
 
-    const scores = await pool.query(
-      `SELECT p.account_id, p.score, a.display_name
-         FROM game_players p JOIN accounts a ON a.id = p.account_id
-        WHERE p.room_id = $1 ORDER BY p.score DESC, a.display_name`,
-      [roomId],
-    );
+      const scores = await c.query(
+        `SELECT p.account_id, p.score, a.display_name
+           FROM game_players p JOIN accounts a ON a.id = p.account_id
+          WHERE p.room_id = $1 ORDER BY p.score DESC, a.display_name`,
+        [roomId],
+      );
 
-    return {
-      result,
-      finished,
-      skipped: false,
-      scores: scores.rows.map((x) => ({
-        id: x.account_id,
-        displayName: x.display_name,
-        score: x.score,
-      })),
-    };
+      return {
+        result,
+        finished,
+        skipped: false,
+        scores: scores.rows.map((x: any) => ({
+          id: x.account_id,
+          displayName: x.display_name,
+          score: x.score,
+        })),
+      };
+    });
   }
 
   async advance(roomId: string) {
     const r = await pool.query(
-      `UPDATE game_rooms SET round = round + 1, phase = 'answering'
+      `UPDATE game_rooms
+          SET round = round + 1, phase = 'answering',
+              answer_deadline = now() + interval '20 seconds'
         WHERE id = $1 AND phase = 'revealed' AND status = 'playing'
         RETURNING *`,
       [roomId],

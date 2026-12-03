@@ -8,7 +8,9 @@
         <view class="title">{{member.displayName}}</view>
         <view wx:if="{{member.title}}" class="badge badge-readonly">{{member.title}}</view>
       </view>
-      <view class="muted">{{member.departmentName}}</view>
+      <view class="muted">
+        {{member.departmentName}}<text wx:if="{{!member.current}}"> · 往届</text>
+      </view>
       <view wx:if="{{member.headline}}" style="margin-top: 12rpx;">{{member.headline}}</view>
       <view wx:if="{{member.bio}}" class="muted" style="margin-top: 8rpx;">{{member.bio}}</view>
       <view wx:if="{{member.skills.length}}" style="margin-top: 12rpx;">

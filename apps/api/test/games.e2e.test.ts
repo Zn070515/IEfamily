@@ -99,6 +99,21 @@ test('concurrent reveal settles exactly once', async () => {
   expect(state.players.every((p) => p.score === 1)).toBe(true);
 });
 
+test('answer deadline is persisted and cleared on reveal', async () => {
+  const a1 = await actorOf('a1');
+  const room = await games.create(a1);
+  await games.start(a1, room.id);
+
+  const started = await games.publicState(room.id);
+  expect(started.answerDeadline).toBeTruthy();
+
+  await games.answer(a1, room.id, 1, 2);
+  await games.reveal(null, room.id);
+
+  const revealed = await games.publicState(room.id);
+  expect(revealed.answerDeadline).toBeNull();
+});
+
 test('pending accounts cannot create rooms', async () => {
   const a2 = await actorOf('a2');
   await expect(games.create(a2)).rejects.toThrow(/pending|verified/);
