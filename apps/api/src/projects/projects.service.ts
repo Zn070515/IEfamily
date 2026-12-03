@@ -142,9 +142,14 @@ export class ProjectsService {
          VALUES ($1, $2, 'owner', $2)`,
         [p.rows[0].id, actor.id],
       );
-      await writeAudit(actor.id, 'PROJECT_CREATED', 'project', p.rows[0].id, {
-        mode: input.mode,
-      });
+      await writeAudit(
+        actor.id,
+        'PROJECT_CREATED',
+        'project',
+        p.rows[0].id,
+        { mode: input.mode },
+        c,
+      );
       return { id: p.rows[0].id };
     });
   }

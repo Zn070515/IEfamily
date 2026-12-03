@@ -49,7 +49,10 @@ Page({
         });
         return this.loadModules(layout);
       })
-      .then(() => this.setData({ loading: false }) && (done ? done() : null))
+      .then(() => {
+        this.setData({ loading: false });
+        if (done) done();
+      })
       .catch((err) => {
         this.setData({ error: api.errorText(err), loading: false });
         if (done) done();

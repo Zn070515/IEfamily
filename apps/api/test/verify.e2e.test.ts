@@ -64,6 +64,17 @@ test('concurrent verification activates exactly once', async () => {
   expect(count.rows[0].n).toBe(1);
 });
 
+test('invalid registration payload returns 400 with details', async () => {
+  const res = await request(app).post('/registrations').send({
+    username: 'x',
+    displayName: '',
+    departmentCode: 'dept-a',
+    password: '123',
+  });
+  expect(res.status).toBe(400);
+  expect(Array.isArray(res.body.message)).toBe(true);
+});
+
 test('self registration creates a pending membership with no access', async () => {
   const reg = await request(app).post('/registrations').send({
     username: 'a3',
