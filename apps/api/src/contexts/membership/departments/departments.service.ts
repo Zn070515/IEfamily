@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
-import { readContext } from '../access';
+import { activeDepartmentScope, readContext } from '../access';
 import type { SessionAccount } from '../../../platform/session-account';
 
 @Injectable()
@@ -21,8 +21,11 @@ export class DepartmentsService {
     if (actor.kind === 'observer') {
       throw new ForbiddenException('observers cannot browse the member directory');
     }
-    const { membership, active } = await readContext(actor);
-    const sameDept = Boolean(active && membership?.department_code === code);
+    const { active } = await readContext(actor);
+    const scope = await activeDepartmentScope(actor.id);
+    const sameDept = Boolean(
+      active && (scope.departmentCode === code || scope.presidium),
+    );
 
     const r = await pool.query(
       `SELECT a.id, a.display_name, a.username, a.title

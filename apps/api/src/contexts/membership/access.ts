@@ -54,10 +54,26 @@ export async function readContext(actor: SessionAccount) {
 export async function requireDepartmentMember(actor: SessionAccount, departmentCode: string) {
   const membership = await latestMembership(actor.id);
   if (!isActive(membership)) throw new ForbiddenException('not an active member');
-  if (membership?.department_code !== departmentCode) {
+  if (
+    membership?.department_code !== departmentCode &&
+    membership?.department_code !== PRESIDIUM_CODE
+  ) {
     throw new ForbiddenException('cross-department write is not allowed');
   }
   return membership as MembershipRow;
+}
+
+/** Presidium members act with the same rights as a current department member. */
+export const PRESIDIUM_CODE = 'presidium';
+
+export async function activeDepartmentScope(accountId: string) {
+  const membership = await latestMembership(accountId);
+  const active = isActive(membership);
+  return {
+    active,
+    departmentCode: active ? membership?.department_code || null : null,
+    presidium: active && membership?.department_code === PRESIDIUM_CODE,
+  };
 }
 
 /** Work side: current membership required. */

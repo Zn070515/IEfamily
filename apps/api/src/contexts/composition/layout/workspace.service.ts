@@ -2,7 +2,11 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
 import { SessionAccount } from '../../../platform/session-account';
 import { writeAudit } from '../../../platform/audit';
-import { readContext, requireDepartmentMember } from '../../membership/access';
+import {
+  activeDepartmentScope,
+  readContext,
+  requireDepartmentMember,
+} from '../../membership/access';
 
 const DEFAULT_MODULES = [
   { code: 'work', visible: true },
@@ -30,7 +34,8 @@ export class WorkspaceService {
   }
 
   async getLayout(actor: SessionAccount, departmentCode: string) {
-    const { membership, active } = await readContext(actor);
+    const { active } = await readContext(actor);
+    const scope = await activeDepartmentScope(actor.id);
     const registry = await this.modules();
     const byCode = new Map(registry.map((m) => [m.code, m]));
 
@@ -50,7 +55,9 @@ export class WorkspaceService {
       modules,
       version: row ? row.version : 0,
       source: row ? 'saved' : 'default',
-      editable: Boolean(active && membership?.department_code === departmentCode),
+      editable: Boolean(
+        active && (scope.departmentCode === departmentCode || scope.presidium),
+      ),
     };
   }
 

@@ -11,16 +11,7 @@ import { allowWithin } from '../../../platform/rate-limit';
 import { hashPassword } from '../auth/password';
 import { writeAudit } from '../../../platform/audit';
 import type { SessionAccount } from '../../../platform/session-account';
-
-async function activeMembership(accountId: string) {
-  const r = await pool.query(
-    `SELECT id, department_code, status FROM memberships
-      WHERE account_id = $1 AND status = 'active'
-        AND (ends_at IS NULL OR ends_at > now()) LIMIT 1`,
-    [accountId],
-  );
-  return r.rows[0] || null;
-}
+import { activeDepartmentScope } from '../access';
 
 @Injectable()
 export class AccountsService {
@@ -65,9 +56,9 @@ export class AccountsService {
   }
 
   async listPending(actor: SessionAccount, departmentCode: string) {
-    const membership = await activeMembership(actor.id);
-    if (!membership) throw new ForbiddenException('not an active member');
-    if (membership.department_code !== departmentCode) {
+    const scope = await activeDepartmentScope(actor.id);
+    if (!scope.active) throw new ForbiddenException('not an active member');
+    if (scope.departmentCode !== departmentCode && !scope.presidium) {
       throw new ForbiddenException('cross-department access is not allowed');
     }
 
@@ -87,8 +78,8 @@ export class AccountsService {
   }
 
   async verify(actor: SessionAccount, targetAccountId: string) {
-    const verifier = await activeMembership(actor.id);
-    if (!verifier) throw new ForbiddenException('not an active member');
+    const verifier = await activeDepartmentScope(actor.id);
+    if (!verifier.active) throw new ForbiddenException('not an active member');
 
     const target = await pool.query(
       `SELECT m.id AS membership_id, m.department_code, m.status
@@ -98,7 +89,7 @@ export class AccountsService {
     if (target.rowCount === 0) throw new NotFoundException('account not found');
 
     const row = target.rows[0];
-    if (verifier.department_code !== row.department_code) {
+    if (verifier.departmentCode !== row.department_code && !verifier.presidium) {
       throw new ForbiddenException('cross-department verification is not allowed');
     }
     if (row.status === 'active') throw new ConflictException('already active');

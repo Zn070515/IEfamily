@@ -13,7 +13,10 @@
       bindtap="open"
     >
       <view>{{dept.name}}</view>
-      <view class="muted">{{dept.kind === 'unit' ? '单元' : '部门'}} ›</view>
+      <view class="row">
+        <view class="muted" data-code="{{dept.code}}" catchtap="openWorkspace" style="margin-right: 20rpx;">工作台</view>
+        <view class="muted">{{dept.kind === 'unit' ? '单元' : '部门'}} ›</view>
+      </view>
     </view>
   </view>
 

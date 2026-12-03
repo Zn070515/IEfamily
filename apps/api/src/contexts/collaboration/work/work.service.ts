@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { pool } from '../../../platform/db';
 import { SessionAccount } from '../../../platform/session-account';
 import { writeAudit } from '../../../platform/audit';
-import { isActive, latestMembership, readContext } from '../../membership/access';
+import { activeDepartmentScope, readContext } from '../../membership/access';
 
 @Injectable()
 export class WorkService {
@@ -11,8 +11,10 @@ export class WorkService {
     departmentCode: string,
     page: { limit: number; offset: number },
   ) {
-    const { membership, active } = await readContext(actor);
-    const canReadInternal = active && membership?.department_code === departmentCode;
+    const { active } = await readContext(actor);
+    const scope = await activeDepartmentScope(actor.id);
+    const canReadInternal =
+      active && (scope.departmentCode === departmentCode || scope.presidium);
     const readOnly = !canReadInternal;
 
     const r = await pool.query(
@@ -48,9 +50,9 @@ export class WorkService {
     departmentCode: string,
     input: { title: string; visibility: 'normal' | 'internal' },
   ) {
-    const membership = await latestMembership(actor.id);
-    if (!isActive(membership)) throw new ForbiddenException('not an active member');
-    if (membership?.department_code !== departmentCode) {
+    const scope = await activeDepartmentScope(actor.id);
+    if (!scope.active) throw new ForbiddenException('not an active member');
+    if (scope.departmentCode !== departmentCode && !scope.presidium) {
       throw new ForbiddenException('cross-department write is not allowed');
     }
 

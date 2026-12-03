@@ -2,6 +2,12 @@
   <view class="card">
     <view class="title">待核验成员</view>
     <view class="muted">{{deptName}}</view>
+    <view wx:if="{{isPresidium}}" class="field" style="margin-top: 16rpx;">
+      <view class="label">核验部门（主席团可核验所有部门）</view>
+      <picker mode="selector" range="{{deptNames}}" value="{{deptIndex}}" bindchange="onDept">
+        <view class="input">{{deptNames[deptIndex]}}</view>
+      </picker>
+    </view>
   </view>
 
   <view wx:if="{{error}}" class="card error">{{error}}</view>

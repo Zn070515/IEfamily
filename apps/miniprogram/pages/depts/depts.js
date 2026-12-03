@@ -34,5 +34,10 @@ Page({
   open(e) {
     const code = e.currentTarget.dataset.code;
     wx.navigateTo({ url: `/pages/work/work?code=${code}` });
+  },
+
+  openWorkspace(e) {
+    const code = e.currentTarget.dataset.code;
+    wx.navigateTo({ url: `/pages/workspace/workspace?code=${code}` });
   }
 });

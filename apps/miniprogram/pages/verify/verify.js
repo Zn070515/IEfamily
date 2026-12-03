@@ -6,6 +6,10 @@ Page({
   data: {
     deptCode: '',
     deptName: '',
+    isPresidium: false,
+    deptOptions: [],
+    deptNames: [],
+    deptIndex: 0,
     /** @type {PendingMember[]} */
     pending: [],
     loading: false,
@@ -24,13 +28,43 @@ Page({
         if (!m || m.status !== 'active') {
           throw { statusCode: 403, body: { message: '只有现任成员可以核验' } };
         }
-        const dept = departments.find((d) => d.code === m.departmentCode);
+        const isPresidium = m.departmentCode === 'presidium';
+        const options = isPresidium
+          ? departments
+          : departments.filter((d) => d.code === m.departmentCode);
+        let index = options.findIndex((d) => d.code === this.data.deptCode);
+        if (index < 0 && isPresidium) {
+          index = options.findIndex((d) => d.kind === 'department');
+        }
+        if (index < 0) index = 0;
+        const selected = options[index];
         this.setData({
-          deptCode: m.departmentCode,
-          deptName: dept ? dept.name : m.departmentCode
+          isPresidium,
+          deptOptions: options,
+          deptNames: options.map((d) => d.name),
+          deptIndex: index,
+          deptCode: selected ? selected.code : m.departmentCode,
+          deptName: selected ? selected.name : m.departmentCode
         });
-        return api.request(`/departments/${m.departmentCode}/pending`);
+        return api.request(`/departments/${selected ? selected.code : m.departmentCode}/pending`);
       })
+      .then((pending) => this.setData({ pending, loading: false }))
+      .catch((err) => this.setData({ error: api.errorText(err), loading: false }));
+  },
+
+  onDept(e) {
+    const index = Number(e.detail.value);
+    const dept = this.data.deptOptions[index];
+    if (!dept) return;
+    this.setData({
+      deptIndex: index,
+      deptCode: dept.code,
+      deptName: dept.name,
+      loading: true,
+      error: ''
+    });
+    api
+      .request(`/departments/${dept.code}/pending`)
       .then((pending) => this.setData({ pending, loading: false }))
       .catch((err) => this.setData({ error: api.errorText(err), loading: false }));
   },
