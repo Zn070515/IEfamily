@@ -29,36 +29,58 @@ export class AuthService {
   private static readonly WINDOW_MS = 10 * 60 * 1000;
   private static readonly MAX_FAILURES = 10;
 
+  private checkThrottle(key: string) {
+    const now = Date.now();
+    this.prune(now);
+    const rec = this.failures.get(key);
+    if (
+      rec &&
+      now - rec.first < AuthService.WINDOW_MS &&
+      rec.count >= AuthService.MAX_FAILURES
+    ) {
+      throw new HttpException('too many attempts', 429);
+    }
+  }
+
+  private recordFailure(key: string) {
+    const now = Date.now();
+    const current = this.failures.get(key);
+    const next =
+      current && now - current.first < AuthService.WINDOW_MS
+        ? { count: current.count + 1, first: current.first }
+        : { count: 1, first: now };
+    this.failures.set(key, next);
+  }
+
+  private clearFailures(key: string) {
+    this.failures.delete(key);
+  }
+
+  private prune(now: number) {
+    if (this.failures.size < 5000) return;
+    for (const [key, value] of this.failures) {
+      if (now - value.first >= AuthService.WINDOW_MS) this.failures.delete(key);
+    }
+  }
+
   async login(body: unknown) {
     const parsed = LoginBody.safeParse(body);
     if (!parsed.success) throw new UnauthorizedException('bad credentials');
 
-    const key = parsed.data.username;
-    const now = Date.now();
-    const recent = this.failures.get(key);
-    if (
-      recent &&
-      now - recent.first < AuthService.WINDOW_MS &&
-      recent.count >= AuthService.MAX_FAILURES
-    ) {
-      throw new HttpException('too many login attempts', 429);
-    }
+    const throttleKey = `login:${parsed.data.username}`;
+    this.checkThrottle(throttleKey);
 
     const r = await pool.query(
       `SELECT id, username, password_hash, kind, display_name, department_code, token_version
          FROM accounts WHERE username = $1`,
-      [key],
+      [parsed.data.username],
     );
     const row = r.rows[0];
     if (!row || !verifyPassword(parsed.data.password, row.password_hash)) {
-      const next =
-        recent && now - recent.first < AuthService.WINDOW_MS
-          ? { count: recent.count + 1, first: recent.first }
-          : { count: 1, first: now };
-      this.failures.set(key, next);
+      this.recordFailure(throttleKey);
       throw new UnauthorizedException('bad credentials');
     }
-    this.failures.delete(key);
+    this.clearFailures(throttleKey);
 
     const token = await signSession({ sub: row.id, kind: row.kind, ver: row.token_version });
     return {
@@ -108,11 +130,15 @@ export class AuthService {
 
   async changePassword(account: SessionAccount, body: unknown) {
     const parsed = PasswordBody.parse(body);
+    const throttleKey = `password:${account.id}`;
+    this.checkThrottle(throttleKey);
 
     const r = await pool.query('SELECT password_hash FROM accounts WHERE id = $1', [account.id]);
     if (!r.rows[0] || !verifyPassword(parsed.currentPassword, r.rows[0].password_hash)) {
+      this.recordFailure(throttleKey);
       throw new UnauthorizedException('current password is incorrect');
     }
+    this.clearFailures(throttleKey);
 
     const updated = await pool.query(
       `UPDATE accounts SET password_hash = $2, token_version = token_version + 1
@@ -145,14 +171,19 @@ export class AuthService {
         return { bound: false };
       }
 
+      const throttleKey = `wechat:${parsed.username}`;
+      this.checkThrottle(throttleKey);
+
       const r = await pool.query(
         `SELECT id, password_hash FROM accounts WHERE username = $1`,
         [parsed.username],
       );
       const row = r.rows[0];
       if (!row || !verifyPassword(parsed.password, row.password_hash)) {
+        this.recordFailure(throttleKey);
         throw new UnauthorizedException('bad credentials');
       }
+      this.clearFailures(throttleKey);
 
       const other = await pool.query(
         'SELECT openid FROM account_openids WHERE account_id = $1',

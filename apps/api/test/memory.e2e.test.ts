@@ -62,6 +62,12 @@ test('completed connection freezes into a shared memory exactly once', async () 
   expect(created.body.summary).toBe('第一次一起外拍');
   expect(created.body.participants.sort()).toEqual(['A1', 'B1']);
 
+  const blank = await request(app)
+    .post(`/connections/${id}/memory`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ summary: '   ' });
+  expect(blank.status).toBe(400);
+
   const duplicate = await request(app)
     .post(`/connections/${id}/memory`)
     .set('authorization', `Bearer ${b1}`)

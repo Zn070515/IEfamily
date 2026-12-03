@@ -66,6 +66,17 @@ test('concurrent bindings for one account settle once', async () => {
   expect(me.body.username).toBe('b1');
 });
 
+test('wechat binding is throttled', async () => {
+  let last = 0;
+  for (let i = 0; i < 11; i += 1) {
+    const res = await request(app)
+      .post('/auth/wechat')
+      .send({ code: `throttle-${i}`, username: 'a2', password: 'wrong' });
+    last = res.status;
+  }
+  expect(last).toBe(429);
+});
+
 test('an account cannot be bound to a second wechat identity', async () => {
   const conflict = await request(app)
     .post('/auth/wechat')

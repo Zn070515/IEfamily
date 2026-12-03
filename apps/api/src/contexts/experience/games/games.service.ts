@@ -57,7 +57,14 @@ export class GamesService {
     ]);
     if (r.rowCount === 0) throw new NotFoundException('room not found');
     const room = r.rows[0];
-    if (room.status === 'finished') throw new ConflictException('room already finished');
+    if (room.status === 'finished') {
+      const player = await pool.query(
+        'SELECT 1 FROM game_players WHERE room_id = $1 AND account_id = $2',
+        [room.id, actor.id],
+      );
+      if (player.rowCount === 0) throw new ConflictException('room already finished');
+      return this.state(actor, room.id);
+    }
 
     await pool.query(
       `INSERT INTO game_players (room_id, account_id) VALUES ($1, $2)

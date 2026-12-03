@@ -4,7 +4,7 @@ import { Current } from '../../membership/auth/current.decorator';
 import type { SessionAccount } from '../../../platform/session-account';
 import { MemoryService } from './memory.service';
 
-const SummaryBody = z.object({ summary: z.string().min(1).max(2000) });
+const SummaryBody = z.object({ summary: z.string().trim().min(1).max(2000) });
 
 @Controller()
 export class MemoryController {

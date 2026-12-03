@@ -115,7 +115,7 @@ Page({
       return;
     }
     if (msg.type === 'error') {
-      this.setData({ error: msg.message });
+      this.setData({ error: msg.message, answeredLocal: false });
     }
   },
 

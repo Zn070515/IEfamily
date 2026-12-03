@@ -209,6 +209,21 @@ test('state restores whether the player already answered the current round', asy
   expect(nextRound.myChoice).toBeNull();
 });
 
+test('players can re-enter a finished room, others cannot', async () => {
+  const a1 = await actorOf('a1');
+  const b1 = await actorOf('b1');
+  const room = await games.create(a1);
+  await games.start(a1, room.id);
+  await pool.query(
+    `UPDATE game_rooms SET status = 'finished', phase = 'finished', finished_at = now() WHERE id = $1`,
+    [room.id],
+  );
+
+  const rejoin = await games.join(a1, room.code);
+  expect(rejoin.status).toBe('finished');
+  await expect(games.join(b1, room.code)).rejects.toThrow(/finished/);
+});
+
 test('pending accounts cannot create rooms', async () => {
   const a2 = await actorOf('a2');
   await expect(games.create(a2)).rejects.toThrow(/pending|verified/);

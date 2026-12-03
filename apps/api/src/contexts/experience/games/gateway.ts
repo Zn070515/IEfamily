@@ -97,9 +97,13 @@ export function attachGameGateway(wss: WebSocketServer, games: GamesService) {
     }
   }
 
-  async function actorFor(payload: { sub: string }): Promise<Actor | null> {
-    const r = await pool.query('SELECT id, kind FROM accounts WHERE id = $1', [payload.sub]);
+  async function actorFor(payload: { sub: string; ver: number }): Promise<Actor | null> {
+    const r = await pool.query(
+      'SELECT id, kind, token_version FROM accounts WHERE id = $1',
+      [payload.sub],
+    );
     if (r.rowCount === 0) return null;
+    if ((payload.ver ?? 0) !== r.rows[0].token_version) return null;
     return { id: r.rows[0].id, kind: r.rows[0].kind, departmentCode: null };
   }
 

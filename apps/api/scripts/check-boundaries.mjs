@@ -124,9 +124,11 @@ for (const file of files) {
   const owned = new Set(OWNERSHIP[contextName] || []);
   const text = readFileSync(file, 'utf8');
 
-  for (const m of text.matchAll(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+([a-z_]+)/gi)) {
+  for (const m of text.matchAll(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?!SET\b)([a-z_]+)/gi)) {
     const table = m[2];
-    if (ALL_TABLES.has(table) && !owned.has(table)) {
+    if (!ALL_TABLES.has(table)) {
+      errors.push(`${rel}: writes unregistered table ${table} (register ownership)`);
+    } else if (!owned.has(table)) {
       errors.push(`${rel}: writes foreign table ${table} (owned by another context)`);
     }
   }

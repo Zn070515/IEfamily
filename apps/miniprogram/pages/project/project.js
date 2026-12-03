@@ -76,6 +76,7 @@ Page({
           handovers,
           canWrite: project.canWrite,
           canManage: project.canManage,
+          canRetro: project.canRetro,
           assigneeOptions: ['未分配', ...project.participants.map((p) => p.displayName)],
           retroText: project.retrospective || '',
           loading: false
