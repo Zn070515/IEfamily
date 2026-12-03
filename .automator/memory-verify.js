@@ -125,7 +125,7 @@ async function loginUi(mp, username) {
     await sleep(1400);
     page = await mp.currentPage();
     await tapButton(page, '我发出的');
-    await sleep(1200);
+    await sleep(1500);
     page = await mp.currentPage();
     const tapped = await tapInCard(page, topic, '沉淀为共同记忆');
     check('找到共同记忆入口', tapped);
@@ -135,7 +135,7 @@ async function loginUi(mp, username) {
 
     await fill(page, '第一次一起外拍', '这次交流很有收获');
     await tapButton(page, '确认沉淀');
-    await sleep(1800);
+    await sleep(2600);
     page = await mp.currentPage();
     check('进入共同记忆列表', page.path.includes('memories'), page.path);
 
