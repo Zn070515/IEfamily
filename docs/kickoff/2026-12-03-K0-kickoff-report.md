@@ -536,6 +536,15 @@ migrations/  seed/
 
 测试：19 个测试文件 90 个用例通过；边界检查通过。API 已部署。
 
+### E-28 日程协调与个人日程（2026-12-03）
+
+- 新增 `connection_slots`（迁移 `015`，归属 Social）：参与者可为已接受的交流提议时间；确认一个后其余自动拒绝。
+- 跨 Context 契约：Social 提供 `upcomingScheduled(accountId)`；Collaboration 的 `ScheduleModule` 合并已确认交流与分配给我的未完成任务，`GET /schedule/me` 按时间排序。
+- 小程序：传帮带“已接受”项新增“约时间”；新增约时间页与“我的日程”页；首页工作区入口。
+- 测试：20 个测试文件 92 个用例通过（含确认互斥、非参与者拒绝、日程聚合）；开发者工具自动化 6/6（创建交流 → 提议 → 确认 → 日程可见）。
+
+体验版 `0.2.6` 已上传（85.6 KB）。
+
 ### ADR
 
 技术选型与部署决策已记录：`docs/adr/0001`–`0006`（小程序原生、NestJS 模块化单体、PostgreSQL + SQL 迁移、原生 WebSocket、Compose + Caddy、预览身份与微信登录）。

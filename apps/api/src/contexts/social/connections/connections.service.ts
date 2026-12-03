@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { pool } from '../../../platform/db';
+import { pool, withTx } from '../../../platform/db';
 import { SessionAccount } from '../../../platform/session-account';
 import { writeAudit } from '../../../platform/audit';
 import { readContext, requireCulturalMember } from '../../membership/access';
@@ -128,6 +128,117 @@ export class ConnectionsService {
     if (updated.rowCount === 0) throw new ConflictException('connection changed concurrently');
     await writeAudit(actor.id, accept ? 'CONNECTION_ACCEPTED' : 'CONNECTION_DECLINED', 'connection', id);
     return updated.rows[0];
+  }
+
+  private async requireParticipantConnection(actor: SessionAccount, connectionId: string) {
+    await requireCulturalMember(actor);
+    const r = await pool.query('SELECT * FROM connections WHERE id = $1', [connectionId]);
+    if (r.rowCount === 0) throw new NotFoundException('connection not found');
+    const c = r.rows[0];
+    if (c.from_id !== actor.id && c.to_id !== actor.id) {
+      throw new ForbiddenException('not a participant');
+    }
+    return c;
+  }
+
+  async proposeSlot(
+    actor: SessionAccount,
+    connectionId: string,
+    startsAt: Date,
+    minutes: number,
+  ) {
+    const c = await this.requireParticipantConnection(actor, connectionId);
+    if (c.status !== 'accepted') throw new ConflictException('connection is not active');
+    const r = await pool.query(
+      `INSERT INTO connection_slots (connection_id, proposed_by, starts_at, minutes)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, connection_id, proposed_by, starts_at, minutes, status`,
+      [connectionId, actor.id, startsAt, minutes],
+    );
+    return this.slotView(r.rows[0], actor.id);
+  }
+
+  async listSlots(actor: SessionAccount, connectionId: string) {
+    await this.requireParticipantConnection(actor, connectionId);
+    const r = await pool.query(
+      `SELECT s.id, s.connection_id, s.proposed_by, s.starts_at, s.minutes, s.status,
+              a.display_name AS proposer_name
+         FROM connection_slots s JOIN accounts a ON a.id = s.proposed_by
+        WHERE s.connection_id = $1
+        ORDER BY s.starts_at`,
+      [connectionId],
+    );
+    return r.rows.map((row) => ({
+      id: row.id,
+      startsAt: row.starts_at,
+      minutes: row.minutes,
+      status: row.status,
+      proposedBy: row.proposed_by,
+      proposerName: row.proposer_name,
+    }));
+  }
+
+  private slotView(row: any, actorId: string) {
+    return {
+      id: row.id,
+      startsAt: row.starts_at,
+      minutes: row.minutes,
+      status: row.status,
+      proposedBy: row.proposed_by,
+      mine: row.proposed_by === actorId,
+    };
+  }
+
+  async confirmSlot(actor: SessionAccount, connectionId: string, slotId: string) {
+    await this.requireParticipantConnection(actor, connectionId);
+
+    await withTx(async (c) => {
+      const conn = await c.query('SELECT status FROM connections WHERE id = $1 FOR UPDATE', [
+        connectionId,
+      ]);
+      if (conn.rows[0]?.status !== 'accepted') {
+        throw new ConflictException('connection is not active');
+      }
+      const slot = await c.query(
+        'SELECT id FROM connection_slots WHERE id = $1 AND connection_id = $2',
+        [slotId, connectionId],
+      );
+      if (slot.rowCount === 0) throw new NotFoundException('slot not found');
+
+      await c.query('UPDATE connection_slots SET status = $2 WHERE id = $1', [slotId, 'confirmed']);
+      await c.query(
+        `UPDATE connection_slots SET status = 'declined'
+          WHERE connection_id = $1 AND id <> $2 AND status = 'proposed'`,
+        [connectionId, slotId],
+      );
+    });
+    return this.listSlots(actor, connectionId);
+  }
+
+  /** Read contract for Schedule: confirmed upcoming slots for a member. */
+  async upcomingScheduled(accountId: string) {
+    const r = await pool.query(
+      `SELECT s.id, s.starts_at, s.minutes, c.id AS connection_id, c.topic,
+              CASE WHEN c.from_id = $1 THEN to_acc.display_name ELSE from_acc.display_name END AS counterpart
+         FROM connection_slots s
+         JOIN connections c ON c.id = s.connection_id
+         JOIN accounts from_acc ON from_acc.id = c.from_id
+         JOIN accounts to_acc ON to_acc.id = c.to_id
+        WHERE s.status = 'confirmed'
+          AND (c.from_id = $1 OR c.to_id = $1)
+          AND s.starts_at >= now() - interval '1 hour'
+        ORDER BY s.starts_at
+        LIMIT 20`,
+      [accountId],
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      connectionId: x.connection_id,
+      title: x.topic,
+      startsAt: x.starts_at,
+      minutes: x.minutes,
+      counterpart: x.counterpart,
+    }));
   }
 
   /** Read contract for Memory: completed connection facts. */

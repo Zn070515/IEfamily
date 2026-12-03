@@ -18,6 +18,11 @@ const InviteBody = z.object({
 
 const NoteBody = z.object({ note: z.string().max(500).default('') });
 
+const SlotBody = z.object({
+  startsAt: z.string().datetime(),
+  minutes: z.number().int().min(15).max(480).default(60),
+});
+
 @Controller()
 export class ConnectionsController {
   constructor(private readonly connections: ConnectionsService) {}
@@ -50,6 +55,26 @@ export class ConnectionsController {
   @Post('connections/:id/decline')
   decline(@Current() actor: SessionAccount, @Param('id') id: string) {
     return this.connections.respond(actor, id, false);
+  }
+
+  @Post('connections/:id/slots')
+  proposeSlot(@Current() actor: SessionAccount, @Param('id') id: string, @Body() body: unknown) {
+    const parsed = SlotBody.parse(body);
+    return this.connections.proposeSlot(actor, id, new Date(parsed.startsAt), parsed.minutes);
+  }
+
+  @Get('connections/:id/slots')
+  listSlots(@Current() actor: SessionAccount, @Param('id') id: string) {
+    return this.connections.listSlots(actor, id);
+  }
+
+  @Post('connections/:id/slots/:slotId/confirm')
+  confirmSlot(
+    @Current() actor: SessionAccount,
+    @Param('id') id: string,
+    @Param('slotId') slotId: string,
+  ) {
+    return this.connections.confirmSlot(actor, id, slotId);
   }
 
   @Post('connections/:id/complete')

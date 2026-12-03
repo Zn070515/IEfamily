@@ -22,7 +22,9 @@
     "pages/handover/handover",
     "pages/memories/memories",
     "pages/memory-create/memory-create",
-    "pages/memory/memory"
+    "pages/memory/memory",
+    "pages/slots/slots",
+    "pages/schedule/schedule"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

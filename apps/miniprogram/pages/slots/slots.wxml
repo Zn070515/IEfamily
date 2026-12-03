@@ -1,0 +1,57 @@
+<view class="page">
+  <view class="card">
+    <view class="title">约时间</view>
+    <view class="muted">{{topic || '经验交流'}}</view>
+  </view>
+
+  <view wx:if="{{error}}" class="card error">{{error}}</view>
+
+  <view class="card">
+    <view class="title" style="font-size: 30rpx;">提议时间</view>
+    <view class="field" style="margin-top: 16rpx;">
+      <view class="label">日期</view>
+      <picker mode="date" value="{{date}}" bindchange="onDate">
+        <view class="input">{{date}}</view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="label">时间</view>
+      <picker mode="time" value="{{time}}" bindchange="onTime">
+        <view class="input">{{time}}</view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="label">时长</view>
+      <picker mode="selector" range="{{minuteOptions}}" value="{{minutesIndex}}" bindchange="onMinutes">
+        <view class="input">{{minuteOptions[minutesIndex]}} 分钟</view>
+      </picker>
+    </view>
+    <button class="btn" loading="{{saving}}" bindtap="propose">提议这个时间</button>
+  </view>
+
+  <view class="card">
+    <view class="title" style="font-size: 30rpx;">已提议</view>
+    <view wx:if="{{loading}}" class="muted">加载中…</view>
+    <view wx:elif="{{slots.length === 0}}" class="muted">还没有时间提议</view>
+    <view class="item row" wx:for="{{slots}}" wx:key="id">
+      <view>
+        <view>{{item.dateText}} · {{item.minutes}} 分钟</view>
+        <view class="muted">{{item.proposerName}} 提议</view>
+      </view>
+      <view class="row">
+        <view class="badge {{item.status === 'confirmed' ? 'badge-active' : (item.status === 'declined' ? 'badge-ended' : 'badge-pending')}}">
+          {{item.statusText}}
+        </view>
+        <button
+          wx:if="{{item.status === 'proposed'}}"
+          class="btn"
+          style="margin:0 0 0 12rpx; padding: 6rpx 20rpx; font-size: 22rpx;"
+          data-id="{{item.id}}"
+          bindtap="confirm"
+        >确认</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="muted" style="padding: 0 8rpx;">确认一个时间后，其他提议自动标记为已拒绝。</view>
+</view>

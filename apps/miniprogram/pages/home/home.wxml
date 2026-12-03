@@ -47,6 +47,7 @@
 
     <button wx:if="{{canVerify}}" class="btn btn-ghost" bindtap="goVerify">成员核验</button>
 
+    <button wx:if="{{canWork}}" class="btn btn-ghost" bindtap="goSchedule">我的日程</button>
     <button wx:if="{{canBrowse}}" class="btn btn-ghost" bindtap="goProjects">共享项目</button>
     <button wx:if="{{canBrowse}}" class="btn btn-ghost" bindtap="goHandovers">传承交接</button>
 

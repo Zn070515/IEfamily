@@ -38,12 +38,10 @@
       <button class="btn" style="flex:1; margin:0 8rpx 0 0;" data-id="{{item.id}}" bindtap="accept">接受</button>
       <button class="btn btn-ghost" style="flex:1; margin:0;" data-id="{{item.id}}" bindtap="decline">拒绝</button>
     </view>
-    <button
-      wx:if="{{item.status === 'accepted'}}"
-      class="btn btn-ghost"
-      data-id="{{item.id}}"
-      bindtap="complete"
-    >完成并记录</button>
+    <view class="row" wx:if="{{item.status === 'accepted'}}" style="margin-top: 12rpx;">
+      <button class="btn btn-ghost" style="flex:1; margin:0 8rpx 0 0;" data-id="{{item.id}}" data-topic="{{item.topic}}" bindtap="goSlots">约时间</button>
+      <button class="btn btn-ghost" style="flex:1; margin:0;" data-id="{{item.id}}" bindtap="complete">完成并记录</button>
+    </view>
     <button
       wx:if="{{item.status === 'completed'}}"
       class="btn"

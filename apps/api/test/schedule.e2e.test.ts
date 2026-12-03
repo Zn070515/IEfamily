@@ -1,0 +1,109 @@
+import { test, expect, beforeAll } from 'vitest';
+import request from 'supertest';
+import { createApp } from './setup';
+import { resetAndSeed } from './helpers';
+import { pool } from '../src/platform/db';
+import { hashPassword } from '../src/contexts/membership/auth/password';
+
+let app: any;
+
+beforeAll(async () => {
+  app = await createApp();
+  await resetAndSeed(app);
+});
+
+async function login(username: string) {
+  const r = await request(app)
+    .post('/auth/login')
+    .send({ username, password: `pass-${username}` });
+  return r.body.token;
+}
+
+async function makeActive(username: string, dept: string) {
+  const r = await pool.query(
+    `INSERT INTO accounts (display_name, username, password_hash, kind, department_code)
+     VALUES ($1, $1, $2, 'member', $3) RETURNING id`,
+    [username, hashPassword(`pass-${username}`), dept],
+  );
+  await pool.query(
+    `INSERT INTO memberships (account_id, department_code, status, starts_at)
+     VALUES ($1, $2, 'active', now())`,
+    [r.rows[0].id, dept],
+  );
+}
+
+async function acceptedConnection() {
+  const a1 = await login('a1');
+  const b1 = await login('b1');
+  const b = await pool.query("SELECT id FROM accounts WHERE username = 'b1'");
+  const invite = await request(app)
+    .post('/connections')
+    .set('authorization', `Bearer ${a1}`)
+    .send({ toId: b.rows[0].id, topic: '约时间交流', message: '' });
+  await request(app)
+    .post(`/connections/${invite.body.id}/accept`)
+    .set('authorization', `Bearer ${b1}`);
+  return { id: invite.body.id, a1, b1 };
+}
+
+test('participants can propose and confirm one slot; others are declined', async () => {
+  const { id, a1, b1 } = await acceptedConnection();
+  const first = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+  const second = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+
+  const s1 = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ startsAt: first, minutes: 60 });
+  expect(s1.status).toBe(201);
+  expect(s1.body.status).toBe('proposed');
+
+  const s2 = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${b1}`)
+    .send({ startsAt: second, minutes: 90 });
+  expect(s2.status).toBe(201);
+
+  const confirmed = await request(app)
+    .post(`/connections/${id}/slots/${s1.body.id}/confirm`)
+    .set('authorization', `Bearer ${b1}`);
+  expect(confirmed.status).toBe(201);
+  const statuses = Object.fromEntries(confirmed.body.map((s: any) => [s.id, s.status]));
+  expect(statuses[s1.body.id]).toBe('confirmed');
+  expect(statuses[s2.body.id]).toBe('declined');
+
+  await makeActive('a9', 'dept-a');
+  const outsider = await login('a9');
+  const denied = await request(app)
+    .post(`/connections/${id}/slots`)
+    .set('authorization', `Bearer ${outsider}`)
+    .send({ startsAt: first, minutes: 60 });
+  expect(denied.status).toBe(403);
+});
+
+test('my schedule aggregates confirmed connections and assigned tasks', async () => {
+  const a1 = await login('a1');
+
+  const schedule = await request(app).get('/schedule/me').set('authorization', `Bearer ${a1}`);
+  expect(schedule.status).toBe(200);
+  const connectionItem = schedule.body.find((x: any) => x.type === 'connection');
+  expect(connectionItem).toBeTruthy();
+  expect(connectionItem.meta).toContain('分钟');
+
+  const project = await request(app)
+    .post('/projects')
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '日程项目', description: '', mode: 'public' });
+  const a1Id = (await pool.query("SELECT id FROM accounts WHERE username = 'a1'")).rows[0].id;
+  const due = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const task = await request(app)
+    .post(`/projects/${project.body.id}/tasks`)
+    .set('authorization', `Bearer ${a1}`)
+    .send({ title: '交材料', assigneeId: a1Id, dueDate: due });
+  expect(task.status).toBe(201);
+
+  const after = await request(app).get('/schedule/me').set('authorization', `Bearer ${a1}`);
+  const taskItem = after.body.find((x: any) => x.type === 'task' && x.title === '交材料');
+  expect(taskItem).toBeTruthy();
+  expect(new Date(taskItem.at).toLocaleDateString('sv-SE')).toBe(due);
+});

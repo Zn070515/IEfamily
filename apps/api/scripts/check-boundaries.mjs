@@ -103,7 +103,7 @@ for (const file of files) {
  */
 const OWNERSHIP = {
   membership: ['accounts', 'memberships', 'account_openids', 'departments'],
-  social: ['connections', 'member_cards'],
+  social: ['connections', 'member_cards', 'connection_slots'],
   collaboration: ['projects', 'project_participants', 'tasks', 'work_items'],
   composition: ['department_layouts', 'modules'],
   experience: ['game_rooms', 'game_players', 'game_answers'],

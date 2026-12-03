@@ -60,6 +60,13 @@ Page({
       .catch((err) => wx.showToast({ title: api.errorText(err), icon: 'none' }));
   },
 
+  goSlots(e) {
+    const topic = encodeURIComponent(e.currentTarget.dataset.topic || '');
+    wx.navigateTo({
+      url: `/pages/slots/slots?id=${e.currentTarget.dataset.id}&topic=${topic}`
+    });
+  },
+
   goMemory(e) {
     wx.navigateTo({
       url: `/pages/memory-create/memory-create?source=connection&id=${e.currentTarget.dataset.id}`

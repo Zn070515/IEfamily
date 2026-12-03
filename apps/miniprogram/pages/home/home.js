@@ -105,6 +105,10 @@ Page({
     wx.navigateTo({ url: '/pages/memories/memories' });
   },
 
+  goSchedule() {
+    wx.navigateTo({ url: '/pages/schedule/schedule' });
+  },
+
   goHandovers() {
     wx.navigateTo({ url: '/pages/handovers/handovers' });
   },
