@@ -22,6 +22,9 @@ const MIGRATION_LOCK = 481516234;
 export async function runMigrations(): Promise<void> {
   const lockClient = await pool.connect();
   try {
+    // Waiting on the migration lock must not be cut short by statement_timeout;
+    // the value is restored before the pooled connection is reused.
+    await lockClient.query('SET statement_timeout = 0');
     // Advisory locks are cooperative: a second instance waits here instead of
     // racing on schema_migrations and crashing on a duplicate row.
     await lockClient.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
@@ -29,6 +32,7 @@ export async function runMigrations(): Promise<void> {
   } finally {
     try {
       await lockClient.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]);
+      await lockClient.query(`SET statement_timeout = ${config.dbStatementTimeoutMs}`);
     } finally {
       lockClient.release();
     }
